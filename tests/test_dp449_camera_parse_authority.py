@@ -6,7 +6,7 @@ import sys
 import tempfile
 import unittest
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -192,6 +192,11 @@ class CameraRightsHttpTests(unittest.TestCase):
         from dichiarazioni_pubbliche.studio_local_api import StudioLocalReaders, StudioLoopbackServer
         self.fixture = CameraRightsTests()
         self.fixture.setUp()
+        self.fixture.record = replace(
+            self.fixture.record,
+            expires_at=(datetime.now(timezone.utc) + timedelta(days=30)).isoformat(),
+        )
+        self.fixture.runtime.record = self.fixture.record
         self.addCleanup(self.fixture.doCleanups)
         self.server = StudioLoopbackServer(
             0, StudioLocalReaders(None, None, None,
