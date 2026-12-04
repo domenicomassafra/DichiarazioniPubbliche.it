@@ -78,6 +78,12 @@ HISTORICAL_CITATION = re.compile(
     r"|in una lettera)\b"
 )
 HISTORICAL_YEAR = re.compile(r"\b(?:1\d{3}|19[0-8]\d)\b")
+# A fragment that stops mid-word or on a spoken filler is not a statement.
+FILLER_ENDINGS = frozenset({
+    "ecco", "cioè", "cioe", "allora", "quindi", "praticamente", "insomma",
+    "vabbè", "vabbe", "beh", "mah", "appunto", "ok", "no", "sì", "si",
+})
+MIN_QUOTE_WORDS = 4
 
 
 def _source_names(publisher: str, url: str) -> set[str]:
@@ -99,6 +105,16 @@ def _source_names(publisher: str, url: str) -> set[str]:
             break
     names.update(_normalized(label) for label in host.split("."))
     return {name for name in names if name and name not in PUBLISHER_FREE_LABELS}
+
+
+def quote_is_complete(quote: str, text: str, offset: int) -> bool:
+    if len(quote.split()) < MIN_QUOTE_WORDS:
+        return False
+    following = text[offset + len(quote): offset + len(quote) + 1]
+    if following and (following.isalnum() or following in "'’"):
+        return False
+    last = quote.split()[-1].strip(".,;:!?»”\"'’").casefold()
+    return last not in FILLER_ENDINGS
 
 
 def attribution_holds(
@@ -176,10 +192,13 @@ def extract_statements(
             or quote not in text or nature not in {"FACTUAL", "OPINION"}
         ):
             continue
+        offset = text.index(quote)
+        if not quote_is_complete(quote, text, offset):
+            continue
         speaker = bounded_text(row.get("speaker"), 120).strip()
         if speaker and not attribution_holds(
             speaker, item.source.publisher, item.content.canonical_url,
-            item.content.title, text, text.index(quote),
+            item.content.title, text, offset,
         ):
             speaker = ""
         statements.append(

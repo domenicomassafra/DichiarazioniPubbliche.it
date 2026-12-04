@@ -260,7 +260,7 @@ del sito continua e resta nel giornale `DP638_DAILY_INTAKE_DEGRADED`.
   risponde con l'id a monte senza prefisso del fornitore: è ammesso solo
   `<fornitore>/<id>`.
 - **Diritti**: decisione owner del 4 dicembre 2026 (RSS e YouTube, citazione
-  testuale con link, autore, data e fonte). Il record privato vale 90 giorni,
+  testuale con link, autore, data e fonte). Il record privato vale un anno,
   policy `dp638-public-feed-owner-20261204`, usi `FETCH`, `STORE_BODY`,
   `PARSE_TEXT`, `EXTRACT_CANDIDATES`, `RESEARCH_CAPTURE_PRIVATE`, `LINK_PUBLIC`,
   `QUOTATION_EXCERPT_PUBLIC`.

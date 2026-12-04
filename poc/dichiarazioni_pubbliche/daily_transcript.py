@@ -16,6 +16,8 @@ from dichiarazioni_pubbliche.source_watcher import FetchedBytes
 SUBTITLE_LANGS = "it.*,it,it-orig"
 TIMEOUT_SECONDS = 300
 _TAG = re.compile(r"<[^>]+>")
+# Auto-captions carry stage noise and speaker-change arrows, not spoken words.
+_NOISE = re.compile(r"\[(?:applausi?|musica|risate|sovrapposizione)[^\]]*\]|>>")
 _SKIP_PREFIX = ("WEBVTT", "NOTE", "Kind:", "Language:", "STYLE", "REGION")
 _SPACE = re.compile(r"\s+")
 
@@ -28,7 +30,7 @@ def transcript_text(payload: str) -> str:
     """Cue lines in order, without timing markers or rolling repetitions."""
     kept: list[str] = []
     for raw in payload.splitlines():
-        line = _TAG.sub("", raw).strip()
+        line = _NOISE.sub(" ", _TAG.sub("", raw)).strip()
         if (
             not line or line.startswith(_SKIP_PREFIX) or "-->" in line
             or line.isdigit()

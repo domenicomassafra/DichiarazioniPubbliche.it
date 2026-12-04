@@ -10,7 +10,9 @@ from dichiarazioni_pubbliche.daily_ingest import POLICY, USES, ensure_rights
 from dichiarazioni_pubbliche.daily_model import (
     CliProxyModelClient, ModelRouteError, require_loopback, returned_matches,
 )
-from dichiarazioni_pubbliche.daily_statements import attribution_holds, extract_statements
+from dichiarazioni_pubbliche.daily_statements import (
+    attribution_holds, extract_statements, quote_is_complete,
+)
 from dichiarazioni_pubbliche.daily_transcript import transcript_text
 from dichiarazioni_pubbliche.rights_registry import RightsSubject
 from dichiarazioni_pubbliche.source_watcher import DiscoveredContent
@@ -60,6 +62,26 @@ class AttributionTest(unittest.TestCase):
         self.assertTrue(attribution_holds(
             "Ada Verdi", "Esempio", URL, "Ada Verdi: il Paese cresce", "il Paese cresce.", 0,
         ))
+
+
+class QuoteShapeTest(unittest.TestCase):
+    def test_a_fragment_is_not_a_statement(self):
+        text = "Ada Verdi ha detto: il Paese cresce ogni anno davvero."
+        self.assertTrue(quote_is_complete("il Paese cresce ogni anno", text, text.index("il Paese")))
+        self.assertFalse(quote_is_complete("il Paese cresce", text, text.index("il Paese")))
+        cut = "il Paese cresce ogn"
+        shifted = "x " + text
+        self.assertFalse(quote_is_complete(cut, shifted, shifted.index(cut)))
+
+    def test_a_quote_stopping_mid_word_or_on_a_filler_is_dropped(self):
+        text = "Ho detto: darei una mano domani mattina, ma per l'amor di Dio siamo ecco"
+        self.assertFalse(quote_is_complete(
+            "darei una mano domani mattina, ma per l'amor di Dio siamo ecco", text,
+            text.index("darei"),
+        ))
+        # exact words, but the sentence is cut mid-word
+        cut = "darei una mano domani mattina, ma per"
+        self.assertFalse(quote_is_complete(cut + " l", text + "una", text.index("darei")))
 
 
 class ExtractionTest(unittest.TestCase):
@@ -148,6 +170,10 @@ class TranscriptTest(unittest.TestCase):
             "00:00:03.000 --> 00:00:04.000\ncresce ogni anno\n"
         )
         self.assertEqual(transcript_text(payload), "il Paese cresce ogni anno")
+
+    def test_stage_noise_is_not_spoken_words(self):
+        payload = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n[applauso] >> lo dico io\n"
+        self.assertEqual(transcript_text(payload), "lo dico io")
 
 
 if __name__ == "__main__":
