@@ -68,8 +68,8 @@ class AttributionTest(unittest.TestCase):
 class QuoteShapeTest(unittest.TestCase):
     def test_a_fragment_is_not_a_statement(self):
         text = "Ada Verdi ha detto: il Paese cresce ogni anno davvero."
-        self.assertTrue(quote_is_complete("il Paese cresce ogni anno", text, text.index("il Paese")))
-        self.assertFalse(quote_is_complete("il Paese cresce", text, text.index("il Paese")))
+        self.assertTrue(quote_is_complete("il Paese cresce ogni anno davvero", text, text.index("il Paese")))
+        self.assertFalse(quote_is_complete("il Paese cresce ogni anno", text, text.index("il Paese")))
         cut = "il Paese cresce ogn"
         shifted = "x " + text
         self.assertFalse(quote_is_complete(cut, shifted, shifted.index(cut)))
@@ -89,21 +89,25 @@ class DuplicateStatementTest(unittest.TestCase):
     def test_the_same_sentence_of_the_same_person_is_stored_once(self):
         store = Mock()
         store.read_statements.return_value = [{
-            "speaker_name": "Ada  Verdi", "quote": "il Paese cresce ogni anno",
+            "speaker_name": "Ada  Verdi",
+            "quote": "il Paese cresce ogni anno davvero, dice lei a tutti",
         }]
         kept = _without_stored_duplicates(store, [
-            ExtractedStatement("il Paese cresce ogni anno", "ada verdi", "", "", "", "OPINION"),
-            ExtractedStatement("il Paese cala ogni anno", "Ada Verdi", "", "", "", "OPINION"),
+            # the same sentence read again, and a shorter read of the same sentence
+            ExtractedStatement("il Paese cresce ogni anno davvero, dice lei a tutti",
+                               "ada verdi", "", "", "", "OPINION"),
+            ExtractedStatement("il Paese cresce ogni anno davvero", "Ada Verdi", "", "", "", "OPINION"),
+            ExtractedStatement("il Paese cala ogni anno invece", "Ada Verdi", "", "", "", "OPINION"),
         ], "2026-12-04")
-        self.assertEqual([row.quote for row in kept], ["il Paese cala ogni anno"])
+        self.assertEqual([row.quote for row in kept], ["il Paese cala ogni anno invece"])
 
 
 class ExtractionTest(unittest.TestCase):
     def test_an_outlet_as_speaker_stays_private(self):
-        text = "Esempio: il Paese cresce ogni anno."
+        text = "Esempio: il Paese cresce ogni anno, dice la redazione."
         client = Mock()
         client.complete.return_value = SimpleNamespace(text=json.dumps({"statements": [{
-            "quote": "il Paese cresce ogni anno", "speaker": "Esempio",
+            "quote": "il Paese cresce ogni anno, dice la redazione", "speaker": "Esempio",
             "speaker_role": "quotidiano", "moment": "par. 1", "topic": "economia",
             "nature": "OPINION",
         }]}))
@@ -111,10 +115,10 @@ class ExtractionTest(unittest.TestCase):
         self.assertEqual([row.speaker for row in statements], [""])
 
     def test_a_name_beside_the_quote_is_kept(self):
-        text = "Ada Verdi ha detto: il Paese cresce ogni anno."
+        text = "Ada Verdi ha detto: il Paese cresce ogni anno, dice lei."
         client = Mock()
         client.complete.return_value = SimpleNamespace(text=json.dumps({"statements": [{
-            "quote": "il Paese cresce ogni anno", "speaker": "Ada Verdi",
+            "quote": "il Paese cresce ogni anno, dice lei", "speaker": "Ada Verdi",
             "speaker_role": "", "moment": "par. 1", "topic": "economia",
             "nature": "OPINION",
         }]}))

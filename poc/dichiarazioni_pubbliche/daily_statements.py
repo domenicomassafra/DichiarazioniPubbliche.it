@@ -88,7 +88,7 @@ FILLER_ENDINGS = frozenset({
     "il", "lo", "la", "i", "gli", "le", "un", "uno", "una", "del", "della",
     "dei", "delle", "al", "alla", "nel", "nella", "come", "perché", "perche",
 })
-MIN_QUOTE_WORDS = 4
+MIN_QUOTE_WORDS = 6
 
 
 def _normalized(value: object) -> str:
@@ -227,16 +227,21 @@ def _without_stored_duplicates(
         return statements
     if not isinstance(stored, list):
         return statements
-    seen = {
-        (" ".join(row.get("speaker_name", "").split()).casefold(),
-         " ".join(row.get("quote", "").split()))
-        for row in stored
-    }
-    return [
-        statement for statement in statements
-        if (" ".join(statement.speaker.split()).casefold(),
-            " ".join(statement.quote.split())) not in seen
-    ]
+    seen: dict[str, list[str]] = {}
+    for row in stored:
+        seen.setdefault(
+            " ".join(row.get("speaker_name", "").split()).casefold(), []
+        ).append(" ".join(row.get("quote", "").split()))
+    fresh: list[ExtractedStatement] = []
+    for statement in statements:
+        speaker = " ".join(statement.speaker.split()).casefold()
+        quote = " ".join(statement.quote.split())
+        # The same sentence read twice at two offsets is still one statement.
+        if any(quote in known or known in quote for known in seen.get(speaker, [])):
+            continue
+        fresh.append(statement)
+        seen.setdefault(speaker, []).append(quote)
+    return fresh
 
 
 def persist_statements(
