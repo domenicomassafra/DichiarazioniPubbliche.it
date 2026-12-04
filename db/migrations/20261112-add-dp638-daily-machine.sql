@@ -78,10 +78,25 @@ BEGIN
 END;
 $$;
 
+-- The trigger reads NEW.content_capture_id, so it only makes sense where this
+-- migration created daily_capture. A database carrying the earlier DP-638
+-- daily_capture (no content_capture_id) keeps its own definition and must not
+-- receive a trigger that rejects every insert.
 DROP TRIGGER IF EXISTS daily_capture_source_matches_content ON daily_capture;
-CREATE TRIGGER daily_capture_source_matches_content
-BEFORE INSERT OR UPDATE ON daily_capture
-FOR EACH ROW EXECUTE FUNCTION dp638_validate_daily_capture_source();
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'daily_capture'
+          AND column_name = 'content_capture_id'
+    ) THEN
+        CREATE TRIGGER daily_capture_source_matches_content
+        BEFORE INSERT OR UPDATE ON daily_capture
+        FOR EACH ROW EXECUTE FUNCTION dp638_validate_daily_capture_source();
+    END IF;
+END;
+$$;
 
 CREATE INDEX IF NOT EXISTS daily_capture_content_idx
     ON daily_capture (content_id, fetched_at DESC);

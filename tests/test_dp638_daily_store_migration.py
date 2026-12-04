@@ -29,6 +29,10 @@ class DailyStoreMigrationTests(unittest.TestCase):
         )
         self.assertIn("lower(source.source_type)", migration)
         self.assertIn("BEFORE INSERT OR UPDATE ON daily_capture", migration)
+        # A database with the earlier DP-638 daily_capture (no content_capture_id)
+        # must not get a trigger that rejects every insert.
+        self.assertIn("column_name = 'content_capture_id'", migration)
+        self.assertNotIn("CREATE TRIGGER daily_capture_source_matches_content\nBEFORE", migration)
         self.assertNotIn("body            text NOT NULL", migration)
         self.assertIn(
             "FOREIGN KEY (capture_id, content_id, source_id, source_url)",
