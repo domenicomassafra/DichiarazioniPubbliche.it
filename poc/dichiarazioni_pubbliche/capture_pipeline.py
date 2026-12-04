@@ -54,7 +54,7 @@ SAFE_HTTP_RETRIEVAL_VERSION = "safe-http-capture-v1"
 STDLIB_HTML_PARSER_VERSION = "stdlib-visible-text-v1"
 MAX_PARSED_TEXT_CHARS = 512_000
 MAX_PASSAGE_CHARS = 4_000
-MAX_PASSAGES = 256
+MAX_PASSAGES = 2048  # news pages split into ~750 visible blocks; text size stays capped by MAX_PARSED_TEXT_CHARS
 
 _SECRET_KEY_RE = re.compile(
     r"(?:authorization|cookie|credential|password|secret|api[_-]?key|access[_-]?token|refresh[_-]?token)",

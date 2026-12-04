@@ -90,7 +90,7 @@ def parse_feed(xml_text: str, family: str) -> list[FeedEntry]:
     if re.search(r"<!\s*(?:DOCTYPE|ENTITY)\b", xml_text, flags=re.IGNORECASE):
         raise ValueError("FEED_DTD_REJECTED")
     try:
-        root = ET.fromstring(xml_text)
+        root = ET.fromstring(xml_text.lstrip())  # askanews sends a newline before <?xml
     except ET.ParseError as exc:
         raise ValueError("FEED_XML_INVALID") from exc
 
