@@ -1,5 +1,5 @@
 import type { PublicDossier, PublicProjection } from "./types";
-import { publicIdSlug } from "./format.ts";
+import { assessmentLabels, publicIdSlug } from "./format.ts";
 import { publicTextScores } from "./minisearchAdapter.ts";
 import { assertSearchIndexShape, hasCanonicalSearchRoute } from "./searchIndexShape.ts";
 import type { ApprovedPersonV3 } from "./publicPersonV3.ts";
@@ -62,13 +62,6 @@ export interface ExploreUrlState {
   topicId?: string | "ALL";
 }
 
-const ASSESSMENT_FILTERS = new Set([
-  "SUPPORTED",
-  "FACTUALLY_FALSE",
-  "OUTDATED_DATA",
-  "INSUFFICIENT_EVIDENCE",
-  "UNRESOLVED",
-]);
 const KIND_FILTERS = new Set(["finding", "statement", "content", "person", "topic"]);
 const SORT_FILTERS = new Set(["relevance", "recent", "old"]);
 // Opaque public IDs may contain spaces (historical IDs and Unicode display
@@ -85,7 +78,7 @@ export function parseExploreSearch(search: string): ExploreUrlState {
   const rawSort = params.get("ordine") ?? "";
   return {
     query: params.get("q") ?? "",
-    assessment: ASSESSMENT_FILTERS.has(rawAssessment)
+    assessment: Object.hasOwn(assessmentLabels, rawAssessment)
       ? rawAssessment as ExploreUrlState["assessment"]
       : "ALL",
     kind: KIND_FILTERS.has(rawKind) ? rawKind as ExploreUrlState["kind"] : "ALL",

@@ -171,7 +171,7 @@ class DailyStoreTests(unittest.TestCase):
         self.assertIn("existing_capture.rights_status = 'cleared'", sql)
         self.assertIn("existing_capture.hold_status = 'none'", sql)
         self.assertIn("existing_capture.retention_class in", sql)
-        self.assertIn("lower(source.source_type) not in ('public_rss', 'rss')", sql)
+        self.assertIn("then lower(source.source_type) = :'source_kind'", sql)
         self.assertNotIn("insert into source", sql)
         self.assertNotIn("insert into content_item", sql)
         self.assertEqual(params["content_capture_id"], capture.content_capture_id)

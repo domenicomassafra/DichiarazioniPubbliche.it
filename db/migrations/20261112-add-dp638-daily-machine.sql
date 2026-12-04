@@ -27,7 +27,6 @@ CREATE OR REPLACE FUNCTION dp638_validate_daily_capture_source()
 RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     item_source_id text;
-    source_kind text;
     capture_content_id text;
     capture_url text;
     capture_rights_status text;
@@ -41,17 +40,16 @@ BEGIN
     IF TG_OP = 'UPDATE' THEN
         RAISE EXCEPTION 'DP638_DAILY_CAPTURE_IMMUTABLE';
     END IF;
-    SELECT item.source_id, lower(source.source_type), existing_capture.content_id,
+    SELECT item.source_id, existing_capture.content_id,
            existing_capture.final_url, existing_capture.rights_status,
            existing_capture.retention_class, existing_capture.hold_status,
            existing_capture.status, existing_capture.body_ref,
            existing_capture.body_purged_at, existing_capture.content_sha256
-    INTO item_source_id, source_kind, capture_content_id, capture_url,
+    INTO item_source_id, capture_content_id, capture_url,
          capture_rights_status, capture_retention_class, capture_hold_status,
          capture_status, capture_body_ref, capture_body_purged_at,
          capture_content_sha256
     FROM content_item item
-    JOIN source ON source.id = item.source_id
     JOIN content_capture existing_capture
       ON existing_capture.id = NEW.content_capture_id
     WHERE item.id = NEW.content_id;
@@ -61,9 +59,6 @@ BEGIN
        OR capture_url IS DISTINCT FROM NEW.url
        OR capture_content_sha256 IS DISTINCT FROM NEW.content_sha256 THEN
         RAISE EXCEPTION 'DP638_CAPTURE_SOURCE_MISMATCH';
-    END IF;
-    IF source_kind IN ('public_rss', 'rss') THEN
-        RAISE EXCEPTION 'DP638_RIGHTS_HOLD_PUBLIC_RSS';
     END IF;
     IF capture_rights_status IS DISTINCT FROM 'CLEARED'
        OR capture_hold_status IS DISTINCT FROM 'NONE'

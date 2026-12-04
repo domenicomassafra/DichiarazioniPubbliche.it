@@ -43,6 +43,7 @@ from dichiarazioni_pubbliche.public_schema import (
     EXISTING_FACTCHECK_PUBLIC_KEYS,
     PUBLIC_FINDING_STATUSES,
     PUBLIC_SCHEMA_VERSION,
+    PUBLISHABLE_ASSESSMENTS,
     PUBLIC_STATEMENT_SCHEMA_VERSION,
     projection_dataset_sha256,
     validate_content,
@@ -1982,10 +1983,7 @@ def _sanitize_row(row: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("finding vocabulary is not canonical") from exc
     if publication_status not in PUBLIC_FINDING_STATUSES:
         raise ValueError("finding is not publicly visible")
-    if assessment in {
-        VerificationAssessment.INSUFFICIENT_EVIDENCE,
-        VerificationAssessment.UNRESOLVED,
-    }:
+    if assessment not in PUBLISHABLE_ASSESSMENTS:
         raise ValueError("non-publishable assessment cannot enter public projection")
     rationale = str(row.get("rationale") or "").strip()
     if not rationale:

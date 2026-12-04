@@ -14,6 +14,7 @@ from dichiarazioni_pubbliche.daily_store_contracts import (
     CLAIM_NATURES,
     FACTUAL_VERDICTS,
     STATEMENT_STATUSES,
+    candidate_use,
 )
 from dichiarazioni_pubbliche.daily_store_reads import DailyStoreReadMixin
 from dichiarazioni_pubbliche.private_capture_rights import SourceFamilyUseGuard
@@ -37,6 +38,7 @@ class DailyCaptureRecord:
     text_sha256: str
     media_type: str | None = None
     metadata: Mapping[str, Any] = field(default_factory=dict)
+    source_kind: str | None = None
 
     def __post_init__(self) -> None:
         for field_name in (
@@ -85,7 +87,7 @@ def _source_use_metadata(
     source_use_guard.bind_capture(content_id=capture.content_id, url=capture.url)
     source_use_guard.bind_fetched(final_url=capture.url)
     decision = source_use_guard.require(
-        "EXTRACT_CANDIDATES",
+        candidate_use(capture.source_kind),
         content_sha256=capture.content_sha256,
         media_type=capture.media_type,
     )
@@ -141,7 +143,8 @@ class DailyStore(DailyStoreReadMixin, PsqlRuntime):
               AND existing_capture.final_url = :'url'
               AND existing_capture.content_sha256 = :'content_sha256'
               AND existing_capture.media_type IS NOT DISTINCT FROM NULLIF(:'media_type', '')
-              AND lower(source.source_type) NOT IN ('public_rss', 'rss')
+              AND (CASE WHEN :'source_kind' IN ('public_rss', 'rss', 'youtube_channel')
+                       THEN lower(source.source_type) = :'source_kind' ELSE TRUE END)
               AND existing_capture.rights_status = 'CLEARED'
               AND existing_capture.hold_status = 'NONE'
               AND existing_capture.retention_class IN ('DURABLE_PRIVATE', 'DURABLE_PROVENANCE')
@@ -161,6 +164,7 @@ class DailyStore(DailyStoreReadMixin, PsqlRuntime):
             content_sha256=capture.content_sha256,
             text_sha256=capture.text_sha256,
             media_type=capture.media_type or "",
+            source_kind=capture.source_kind or "",
             metadata=json.dumps(metadata, ensure_ascii=False),
         )
         return bool(raw.strip())
@@ -230,7 +234,8 @@ class DailyStore(DailyStoreReadMixin, PsqlRuntime):
               AND daily_capture.content_sha256 = :'content_sha256'
               AND daily_capture.text_sha256 = :'text_sha256'
               AND existing_capture.media_type IS NOT DISTINCT FROM NULLIF(:'media_type', '')
-              AND lower(source.source_type) NOT IN ('public_rss', 'rss')
+              AND (CASE WHEN :'source_kind' IN ('public_rss', 'rss', 'youtube_channel')
+                       THEN lower(source.source_type) = :'source_kind' ELSE TRUE END)
               AND existing_capture.rights_status = 'CLEARED'
               AND existing_capture.hold_status = 'NONE'
               AND existing_capture.retention_class IN ('DURABLE_PRIVATE', 'DURABLE_PROVENANCE')
@@ -249,6 +254,7 @@ class DailyStore(DailyStoreReadMixin, PsqlRuntime):
             content_sha256=capture.content_sha256,
             text_sha256=capture.text_sha256,
             media_type=capture.media_type or "",
+            source_kind=capture.source_kind or "",
             source_title=str(row.get("source_title") or ""),
             source_publisher=str(row.get("source_publisher") or ""),
             source_published_at=str(row.get("source_published_at") or ""),

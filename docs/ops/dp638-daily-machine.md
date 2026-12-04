@@ -39,9 +39,9 @@ aggiornamenti temporali ai job storici. Il censimento DP-304 registra queste
 tabelle come set di migrazione versionato; lo schema canonico v1 resta intatto.
 La cattura punta a un record già presente in content_capture; il corpo resta
 nel CaptureBodyStore esistente. Lo store richiede un SourceFamilyUseGuard
-che autorizzi EXTRACT_CANDIDATES, diritti CLEARED, hold NONE, retention
-DURABLE_PRIVATE o DURABLE_PROVENANCE e un corpo ancora disponibile. Le fonti
-public_rss e rss restano bloccate dal gate RIGHTS_HOLD. La cattura lega
+che autorizzi EXTRACT_CANDIDATES, o PARSE_TEXT per RSS e YouTube. La cattura
+deve essere CLEARED, senza sospensioni, con retention DURABLE_PRIVATE o
+DURABLE_PROVENANCE e un corpo ancora disponibile. La cattura lega
 contenuto, fonte e URL; la dichiarazione lega inoltre cattura, hash e URL con
 una chiave esterna composta e verifica la citazione all'offset esatto.
 Le righe daily_capture sono immutabili. Il chiamante deve leggere il corpo
@@ -121,3 +121,51 @@ esistenti e preparare una migrazione di convergenza separata se necessario.
 Il backup e il restore drill includono tutte e quattro le nuove tabelle. Il
 timer giornaliero, l'invio di riepiloghi e la pubblicazione restano fuori da
 questa fondazione.
+
+## Rilascio web giornaliero
+
+Il servizio `dichiarazioni-pubbliche-public-release.service` esporta sul MiniPC
+i dossier che superano la rivalidazione di produzione. La proiezione si
+ricostruisce da PostgreSQL a ogni corsa. Una revoca può quindi togliere un
+dossier anche quando non arrivano nuove dichiarazioni. Lo stato storico
+`daily_statement.PUBLISHED` non concede accesso alla proiezione.
+
+Se cambiano i dati pubblici o il commit installato, il servizio invia il solo
+indice già validato al Mac Studio per la build Astro con Node 24. Recupera i
+file compilati, usa DP481 per preparare la release sul MiniPC, ripete il
+controllo sui dati, poi attiva con confronto sul puntatore corrente e verifica
+HTTP. Il ripristino della vecchia release è ammesso solo se tutti i suoi
+dossier sono ancora identici a quelli autorizzati nella nuova. Il Mac Studio
+serve per la compilazione quando il contenuto o il commit cambiano.
+
+Il timer nativo gira alle 12:00 Europe/Rome. Dopo la promozione del codice
+approvato nel mirror e l'installazione delle unità versionate, eseguire
+`systemctl --user enable --now dichiarazioni-pubbliche-public-release.timer`
+e avviare subito il servizio. Per la prima build di un nuovo commit passare
+`DP638_RELEASE_GIT_SHA` al servizio una volta. Il commit deve già essere in
+`origin/main` sul Mac Studio. Le corse successive leggono il commit dalla
+release attiva. I template Healthchecks registrano l'esito del servizio.
+
+## Fonte aperta e citazioni dalla stampa
+
+Per un resoconto non RSS, il Senato pubblica i documenti Akoma Ntoso su
+[GitHub con licenza CC BY 4.0](https://github.com/SenatoDellaRepubblica/AkomaNtosoBulkData).
+Il produttore DP-468 lega testo, estratto e persona a una versione immutabile.
+La decisione del 24/10 copre la sola discovery privata. Per la prima uscita
+servono l'attestazione di riuso dell'esatto estratto e i controlli correnti
+di privacy, attribuzione, revisione editoriale e contestazioni.
+
+La decisione del 4 dicembre 2026 ammette fonti RSS e YouTube e citazioni
+testuali con link, autore, data, luogo o testata, accompagnate dalla nostra
+spiegazione. Gli articoli 66 e 70 della legge 633/1941 coprono rispettivamente,
+alle condizioni previste, discorsi pubblici d'interesse politico o
+amministrativo a fini informativi e citazioni per critica o discussione.
+La rivalidazione continua a richiedere identità, parole esatte, privacy,
+controllo editoriale autenticato e assenza di contestazioni attive.
+[Normattiva, testo degli articoli 66 e 70](https://www.normattiva.it/atto/caricaDettaglioAtto?atto.articolo.numero=9&atto.articolo.sottoArticolo=1&atto.articolo.tipoArticolo=0&atto.codiceRedazionale=003G0093&atto.dataPubblicazioneGazzetta=2003-04-14)
+
+Sul database storico del MiniPC, applicare `20261204-converge-dp638-daily-machine.sql`
+con `psql -v ON_ERROR_STOP=1 --single-transaction -f` dopo un backup completo
+verificato. La migrazione conserva tutte e quattro le tabelle precedenti in
+`dp638_legacy` e crea le nuove in `public`. I vecchi stati PUBLISHED restano
+privati nell'archivio. I nuovi candidati ripartono dalla cattura comprovata.

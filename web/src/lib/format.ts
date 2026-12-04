@@ -4,6 +4,9 @@ export const assessmentLabels: Record<string, string> = {
   SUPPORTED: "Supportata",
   FACTUALLY_FALSE: "Conclusione fattualmente falsa",
   OUTDATED_DATA: "Dato superato",
+  OPINION: "Opinione",
+  NOT_VERIFIABLE: "Non verificabile",
+  PARTLY_TRUE: "Parzialmente vero",
   INSUFFICIENT_EVIDENCE: "Prove insufficienti",
   UNRESOLVED: "Non risolta"
 };

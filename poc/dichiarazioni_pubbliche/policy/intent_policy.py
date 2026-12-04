@@ -45,6 +45,7 @@ from enum import StrEnum
 
 from dichiarazioni_pubbliche.domain_vocabulary import (
     CLAIM_TYPE_VERSION,
+    PUBLISHABLE_ASSESSMENTS,
     RELATION_VERSION,
     VERIFICATION_ASSESSMENT_VERSION,
     FindingPublicationStatus,
@@ -55,18 +56,8 @@ from dichiarazioni_pubbliche.relation_policy import PROHIBITED_INTENT_TERMS
 
 INTENT_POLICY_VERSION = "intentionality-policy-v1"
 
-# The only assessment values the v1 public surface may ever carry.
-# Mirrors public_schema.PUBLISHABLE_ASSESSMENTS but is owned by policy so the
-# policy can be unit-tested without importing the projection module.
-PUBLIC_ASSESSMENTS: frozenset[VerificationAssessment] = frozenset(
-    {
-        VerificationAssessment.SUPPORTED,
-        VerificationAssessment.FACTUALLY_FALSE,
-        VerificationAssessment.OUTDATED_DATA,
-    }
-)
+PUBLIC_ASSESSMENTS = PUBLISHABLE_ASSESSMENTS
 
-# Assessments that are legal to *hold* but never to publish as a verdict.
 NON_PUBLISHABLE_ASSESSMENTS: frozenset[VerificationAssessment] = frozenset(
     set(VerificationAssessment) - PUBLIC_ASSESSMENTS
 )
@@ -92,6 +83,8 @@ class AssessmentIntent(StrEnum):
     SUPPORTED_BY_EVIDENCE = "SUPPORTED_BY_EVIDENCE"
     CONTRADICTED_BY_EVIDENCE = "CONTRADICTED_BY_EVIDENCE"
     STALE_AT_STATEMENT_TIME = "STALE_AT_STATEMENT_TIME"
+    NON_FACTUAL_OPINION = "NON_FACTUAL_OPINION"
+    PARTIALLY_SUPPORTED_BY_EVIDENCE = "PARTIALLY_SUPPORTED_BY_EVIDENCE"
     UNRESOLVED_BY_AVAILABLE_EVIDENCE = "UNRESOLVED_BY_AVAILABLE_EVIDENCE"
 
 
@@ -459,6 +452,9 @@ ASSESSMENT_TO_INTENT: dict[VerificationAssessment, AssessmentIntent] = {
     VerificationAssessment.SUPPORTED: AssessmentIntent.SUPPORTED_BY_EVIDENCE,
     VerificationAssessment.FACTUALLY_FALSE: AssessmentIntent.CONTRADICTED_BY_EVIDENCE,
     VerificationAssessment.OUTDATED_DATA: AssessmentIntent.STALE_AT_STATEMENT_TIME,
+    VerificationAssessment.OPINION: AssessmentIntent.NON_FACTUAL_OPINION,
+    VerificationAssessment.NOT_VERIFIABLE: AssessmentIntent.UNRESOLVED_BY_AVAILABLE_EVIDENCE,
+    VerificationAssessment.PARTLY_TRUE: AssessmentIntent.PARTIALLY_SUPPORTED_BY_EVIDENCE,
     VerificationAssessment.INSUFFICIENT_EVIDENCE: (
         AssessmentIntent.UNRESOLVED_BY_AVAILABLE_EVIDENCE
     ),

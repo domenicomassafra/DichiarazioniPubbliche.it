@@ -9,7 +9,7 @@
   "disclosure_decision_ref": "PENDING:#96:prelaunch-phase-2-and-3",
   "source_registry": {
     "path": "config/source-registry.v1.json",
-    "sha256": "eb89a56c8ca67d7bf8a2c72b672f86d0374d89938ab85cd17f3c55c582d30a2e",
+    "sha256": "6477a90254a37bbe91f47c1d5391f5b9f81d92f7cf7e97c164e83d592234b77a",
     "scope": "Provisional v0 registry, not replaced or activated by this candidate"
   },
   "sources": [
@@ -178,7 +178,7 @@
   "snapshot": {
     "status": "NOT_BUILT",
     "candidate_commit": "26fe7efe2345d675fa57ef29f6896242c34618f0",
-    "source_registry_sha256": "eb89a56c8ca67d7bf8a2c72b672f86d0374d89938ab85cd17f3c55c582d30a2e",
+    "source_registry_sha256": "6477a90254a37bbe91f47c1d5391f5b9f81d92f7cf7e97c164e83d592234b77a",
     "policy_version": "docs/policy/legal-closure-register.md",
     "schema_version": "public-v2",
     "api_version": "v1",

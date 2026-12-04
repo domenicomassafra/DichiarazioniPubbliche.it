@@ -87,7 +87,7 @@
       "discovery_url": "https://documenti.camera.it/rss/temi/bridgeTemiEvidenzaRss.xml",
       "poll_minutes": 720,
       "max_items_per_poll": 8,
-      "rights_status": "RIGHTS_HOLD",
+      "rights_status": "UNKNOWN",
       "content_policy": {
         "metadata_only": true
       },
@@ -104,7 +104,7 @@
       "discovery_url": "https://www.consilium.europa.eu/it/rss/pressreleases.ashx",
       "poll_minutes": 1440,
       "max_items_per_poll": 12,
-      "rights_status": "RIGHTS_HOLD",
+      "rights_status": "UNKNOWN",
       "content_policy": {
         "metadata_only": true
       },

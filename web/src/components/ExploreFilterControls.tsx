@@ -58,6 +58,9 @@ export function ExploreFilterSheet({
             <option value="SUPPORTED">Supportata</option>
             <option value="FACTUALLY_FALSE">Conclusione fattualmente falsa</option>
             <option value="OUTDATED_DATA">Dato superato</option>
+            <option value="OPINION">Opinione</option>
+            <option value="NOT_VERIFIABLE">Non verificabile</option>
+            <option value="PARTLY_TRUE">Parzialmente vero</option>
             <option value="INSUFFICIENT_EVIDENCE">Prove insufficienti</option>
             <option value="UNRESOLVED">Non risolta</option>
           </select>
@@ -146,6 +149,8 @@ export function ExploreSidebar({
         {([
           ["ALL", "Tutti gli esiti"], ["SUPPORTED", "Supportata"],
           ["FACTUALLY_FALSE", "Conclusione falsa"], ["OUTDATED_DATA", "Dato superato"],
+          ["OPINION", "Opinione"], ["NOT_VERIFIABLE", "Non verificabile"],
+          ["PARTLY_TRUE", "Parzialmente vero"],
           ["INSUFFICIENT_EVIDENCE", "Prove insufficienti"], ["UNRESOLVED", "Non risolta"],
         ] as const).map(([value, label]) => (
           <button key={value} type="button" className="explore-refinement-choice"

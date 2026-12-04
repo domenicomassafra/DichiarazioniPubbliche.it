@@ -2,6 +2,9 @@ export type AssessmentCode =
   | "SUPPORTED"
   | "FACTUALLY_FALSE"
   | "OUTDATED_DATA"
+  | "OPINION"
+  | "NOT_VERIFIABLE"
+  | "PARTLY_TRUE"
   | "INSUFFICIENT_EVIDENCE"
   | "UNRESOLVED";
 

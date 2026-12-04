@@ -447,7 +447,10 @@
                 "description": "Claim-level assessment. Never a person score.",
                 "enum": [
                   "FACTUALLY_FALSE",
+                  "NOT_VERIFIABLE",
+                  "OPINION",
                   "OUTDATED_DATA",
+                  "PARTLY_TRUE",
                   "SUPPORTED"
                 ],
                 "type": "string"
@@ -930,7 +933,10 @@
           "assessment": {
             "enum": [
               "FACTUALLY_FALSE",
+              "NOT_VERIFIABLE",
+              "OPINION",
               "OUTDATED_DATA",
+              "PARTLY_TRUE",
               "SUPPORTED"
             ],
             "type": "string"
@@ -3591,7 +3597,10 @@
                     "public_schema_version": "dichiarazioni-pubbliche-public-v2",
                     "publishable_assessments": [
                       "FACTUALLY_FALSE",
+                      "NOT_VERIFIABLE",
+                      "OPINION",
                       "OUTDATED_DATA",
+                      "PARTLY_TRUE",
                       "SUPPORTED"
                     ],
                     "vocabulary_versions": {

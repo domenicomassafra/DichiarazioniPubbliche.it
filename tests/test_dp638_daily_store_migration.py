@@ -17,7 +17,7 @@ class DailyStoreMigrationTests(unittest.TestCase):
         self.assertIn("daily_statement_status_check", migration)
         self.assertIn("DP638_CAPTURE_SOURCE_MISMATCH", migration)
         self.assertIn("DP638_DAILY_CAPTURE_IMMUTABLE", migration)
-        self.assertIn("DP638_RIGHTS_HOLD_PUBLIC_RSS", migration)
+        self.assertNotIn("DP638_RIGHTS_HOLD_PUBLIC_RSS", migration)
         self.assertIn("DP638_CAPTURE_RIGHTS_OR_RETENTION_BLOCKED", migration)
         self.assertIn(
             "content_capture_id  text NOT NULL UNIQUE REFERENCES content_capture(id)",
@@ -27,7 +27,6 @@ class DailyStoreMigrationTests(unittest.TestCase):
             "retention_class NOT IN ('DURABLE_PRIVATE', 'DURABLE_PROVENANCE')",
             migration,
         )
-        self.assertIn("lower(source.source_type)", migration)
         self.assertIn("BEFORE INSERT OR UPDATE ON daily_capture", migration)
         # A database with the earlier DP-638 daily_capture (no content_capture_id)
         # must not get a trigger that rejects every insert.

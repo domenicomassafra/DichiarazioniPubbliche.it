@@ -44,9 +44,23 @@ class VerificationAssessment(StrEnum):
     SUPPORTED = "SUPPORTED"
     FACTUALLY_FALSE = "FACTUALLY_FALSE"
     OUTDATED_DATA = "OUTDATED_DATA"
+    OPINION = "OPINION"
+    NOT_VERIFIABLE = "NOT_VERIFIABLE"
+    PARTLY_TRUE = "PARTLY_TRUE"
     INSUFFICIENT_EVIDENCE = "INSUFFICIENT_EVIDENCE"
     UNRESOLVED = "UNRESOLVED"
 
+
+PUBLISHABLE_ASSESSMENTS = frozenset(
+    {
+        VerificationAssessment.SUPPORTED,
+        VerificationAssessment.FACTUALLY_FALSE,
+        VerificationAssessment.OUTDATED_DATA,
+        VerificationAssessment.OPINION,
+        VerificationAssessment.NOT_VERIFIABLE,
+        VerificationAssessment.PARTLY_TRUE,
+    }
+)
 
 class FindingPublicationStatus(StrEnum):
     INTERNAL_CANDIDATE = "INTERNAL_CANDIDATE"
