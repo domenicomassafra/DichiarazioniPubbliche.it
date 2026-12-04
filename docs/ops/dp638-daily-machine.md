@@ -199,3 +199,23 @@ con `psql -v ON_ERROR_STOP=1 --single-transaction -f` dopo un backup completo
 verificato. La migrazione conserva tutte e quattro le tabelle precedenti in
 `dp638_legacy` e crea le nuove in `public`. I vecchi stati PUBLISHED restano
 privati nell'archivio. I nuovi candidati ripartono dalla cattura comprovata.
+
+### Revisione automatica di ogni candidato
+
+`daily_source_editor` estende `dp-auto` dai soli profili fissati a ogni riga di
+`daily_statement` con stato `CANDIDATE`. Per ciascuna riga rilegge il corpo
+durevole con lo stesso parser, ricalcola l'hash del testo, verifica le parole
+esatte all'offset, pretende una persona con nome, un link HTTPS pubblico, la
+data completa e un record diritti corrente che permetta `EXTRACT_CANDIDATES`
+sull'esatto hash e tipo del corpo. Poi applica la privacy sui campi pubblicati,
+il controllo del rischio alto e la sospensione da contestazione, e firma un
+evento di revisione con la credenziale locale `dp-auto`.
+
+Solo le opinioni vengono riviste e pubblicate in questa fase: l'etichetta è
+Opinione e la motivazione dice che è un giudizio, non un fatto controllabile.
+Una dichiarazione `FACTUAL` resta privata finché non esistono i due passaggi
+indipendenti di `daily_verdict`; il codice rifiuta la riga con
+`DP_AUTO_FACTUAL_LANE_PENDING` invece di etichettare come opinione un fatto.
+I rifiuti non cancellano nulla: la riga resta nel database privato con il suo
+motivo e il timer successivo la ritenta. Il percorso del Senato resta invariato
+e continua a produrre lo stesso dossier.

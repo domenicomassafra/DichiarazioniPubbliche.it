@@ -268,7 +268,7 @@ def prepare(database_url: str | None, authority_root: Path) -> None:
     _privacy_review(database_url, Record(SENATE, text, quote, rights.id, rights.reviewed_at), prepare=True)
 
 
-def project_daily_dossiers(database_url: str | None, authority_root: Path | None) -> list[dict]:
+def _pinned_senate_dossier(database_url: str | None, authority_root: Path | None) -> list[dict]:
     if authority_root is None or not (authority_root / "credentials" / f"{ACTOR}.json").is_file():
         return []
     store = DailyStore(database_url)
@@ -308,6 +308,15 @@ def project_daily_dossiers(database_url: str | None, authority_root: Path | None
         reason = str(error)
         print(reason if reason.startswith("DP_AUTO_") else type(error).__name__, file=sys.stderr)
         return []
+
+
+def project_daily_dossiers(database_url: str | None, authority_root: Path | None) -> list[dict]:
+    """Pinned Senate pilot plus every candidate that passes the same checks."""
+    from .daily_source_editor import project_candidates
+
+    return _pinned_senate_dossier(database_url, authority_root) + project_candidates(
+        database_url, authority_root, skip=(SENATE.statement_id,),
+    )
 
 
 if __name__ == "__main__":
