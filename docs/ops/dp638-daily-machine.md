@@ -272,6 +272,11 @@ del sito continua e resta nel giornale `DP638_DAILY_INTAKE_DEGRADED`.
 - **YouTube**: il testo viene dai sottotitoli pubblici
   (`yt-dlp --write-auto-subs --write-subs --sub-langs it.*,it,it-orig`), non
   dalla descrizione. Un video senza sottotitoli viene saltato.
+- **Quanti al giorno**: `limits.max_items_per_run` in
+  `config/daily-sources.v1.json` è 30 dal 4 dicembre 2026. Con 20 il primo giro
+  reale ha pubblicato 2 dossier, con 30 la media sale a 5; il tetto resta sotto i
+  40 minuti di `TimeoutStartSec`. Il timer delle 12:00 esegue il servizio una
+  volta al giorno, quindi il numero del giorno è quello che quel giro produce.
 - **Pubblicazione**: invariata. `dp-auto` in `daily_source_editor` rilegge la
   cattura, l'offset esatto, la persona, il link HTTPS, la data, i diritti
   correnti, la privacy e le contestazioni; solo le opinioni ottengono il

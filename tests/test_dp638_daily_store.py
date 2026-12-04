@@ -99,7 +99,7 @@ class DailyConfigTests(unittest.TestCase):
         self.assertTrue(all(source.max_items > 0 for source in config.sources))
         self.assertNotIn("models", config.raw)
         self.assertNotIn("evening", config.raw)
-        self.assertEqual(config.limit("max_items_per_run", 0), 20)
+        self.assertEqual(config.limit("max_items_per_run", 0), 30)
 
     def test_youtube_adapter_payload_preserves_channel_identity_and_limit(self):
         source = next(source for source in load_config().sources if source.kind == "youtube_channel")

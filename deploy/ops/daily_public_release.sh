@@ -22,9 +22,18 @@ mkdir "$scratch/build"
 
 release() { python3 tools/dp481_minipc_release.py --root "$root" "$@"; }
 verify() {
-  # systemd's Type=simple reports restart before the HTTP listener is ready.
-  curl -fsS -o /dev/null --retry 5 --retry-connrefused --retry-delay 1 --max-time 2 \
-    "$origin/api/v1/health" && release verify --origin "$origin"
+  # systemd's Type=simple reports restart before the HTTP listener is ready, and
+  # curl's --retry-connrefused still gives up while the port is briefly closed:
+  # wait for the health endpoint ourselves, then check the bytes it serves.
+  for _ in $(seq 1 30); do
+    if curl -fsS -o /dev/null --max-time 2 "$origin/api/v1/health"; then
+      release verify --origin "$origin"
+      return $?
+    fi
+    sleep 1
+  done
+  echo DP638_PUBLIC_RELEASE_NOT_READY >&2
+  return 1
 }
 export_projection() {
   python3 -m dichiarazioni_pubbliche.daily_publication --output "$1" >&2
