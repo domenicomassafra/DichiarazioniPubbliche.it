@@ -11,7 +11,8 @@ from dichiarazioni_pubbliche.daily_model import (
     CliProxyModelClient, ModelRouteError, require_loopback, returned_matches,
 )
 from dichiarazioni_pubbliche.daily_statements import (
-    attribution_holds, extract_statements, quote_is_complete,
+    ExtractedStatement, _without_stored_duplicates, attribution_holds,
+    extract_statements, quote_is_complete,
 )
 from dichiarazioni_pubbliche.daily_transcript import transcript_text
 from dichiarazioni_pubbliche.rights_registry import RightsSubject
@@ -82,6 +83,19 @@ class QuoteShapeTest(unittest.TestCase):
         # exact words, but the sentence is cut mid-word
         cut = "darei una mano domani mattina, ma per"
         self.assertFalse(quote_is_complete(cut + " l", text + "una", text.index("darei")))
+
+
+class DuplicateStatementTest(unittest.TestCase):
+    def test_the_same_sentence_of_the_same_person_is_stored_once(self):
+        store = Mock()
+        store.read_statements.return_value = [{
+            "speaker_name": "Ada  Verdi", "quote": "il Paese cresce ogni anno",
+        }]
+        kept = _without_stored_duplicates(store, [
+            ExtractedStatement("il Paese cresce ogni anno", "ada verdi", "", "", "", "OPINION"),
+            ExtractedStatement("il Paese cala ogni anno", "Ada Verdi", "", "", "", "OPINION"),
+        ], "2026-12-04")
+        self.assertEqual([row.quote for row in kept], ["il Paese cala ogni anno"])
 
 
 class ExtractionTest(unittest.TestCase):

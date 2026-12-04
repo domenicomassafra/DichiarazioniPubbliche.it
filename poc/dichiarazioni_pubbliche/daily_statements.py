@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass
+from datetime import date, timedelta
 from typing import Protocol
 from urllib.parse import urlsplit
 
@@ -218,6 +219,29 @@ def extract_statements(
     return statements[:limit]
 
 
+def _without_stored_duplicates(
+    store: DailyStore, statements: list[ExtractedStatement], day: str,
+) -> list[ExtractedStatement]:
+    """The same sentence of the same person is one statement, on any day."""
+    try:
+        since = (date.fromisoformat(day) - timedelta(days=60)).isoformat()
+        stored = store.read_statements(since=since, limit=1000)
+    except (OSError, RuntimeError, ValueError):
+        return statements
+    if not isinstance(stored, list):
+        return statements
+    seen = {
+        (" ".join(row.get("speaker_name", "").split()).casefold(),
+         " ".join(row.get("quote", "").split()))
+        for row in stored
+    }
+    return [
+        statement for statement in statements
+        if (" ".join(statement.speaker.split()).casefold(),
+            " ".join(statement.quote.split())) not in seen
+    ]
+
+
 def persist_statements(
     store: DailyStore,
     client: ModelClient,
@@ -241,6 +265,7 @@ def persist_statements(
         media_type=capture.media_type,
     )
     statements = extract_statements(client, model, captured_text, item, limit=limit)
+    statements = _without_stored_duplicates(store, statements, day)
     factual_candidates = []
     seen_ids = set()
     for statement in statements:

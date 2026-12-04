@@ -41,6 +41,7 @@ class DailyStageTest(unittest.TestCase):
             "metadata": {"response_charset": "utf-8"},
         }
         self.store = Mock()
+        self.store.read_statements.return_value = []
         self.guard = Mock()
 
     def load(self, item=None):
