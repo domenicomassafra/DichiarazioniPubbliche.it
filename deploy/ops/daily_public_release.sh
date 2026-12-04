@@ -21,7 +21,11 @@ trap 'cleanup' EXIT
 mkdir "$scratch/build"
 
 release() { python3 tools/dp481_minipc_release.py --root "$root" "$@"; }
-verify() { release verify --origin "$origin"; }
+verify() {
+  # systemd's Type=simple reports restart before the HTTP listener is ready.
+  curl -fsS -o /dev/null --retry 5 --retry-connrefused --retry-delay 1 --max-time 2 \
+    "$origin/api/v1/health" && release verify --origin "$origin"
+}
 export_projection() {
   python3 -m dichiarazioni_pubbliche.daily_publication --output "$1" >&2
 }
