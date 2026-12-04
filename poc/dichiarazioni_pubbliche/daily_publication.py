@@ -7,10 +7,8 @@ import os
 from pathlib import Path
 
 from .daily_auto_editor import project_daily_dossiers
-from .public_projection import (
-    ProductionPublicProjectionStore, build_public_projection, publication_ordered,
-    write_public_bundle,
-)
+from .public_projection import ProductionPublicProjectionStore, build_public_projection, write_public_bundle
+from .publication_order import publication_ordered
 from .public_schema import projection_dataset_sha256, validate_public_bundle
 
 

@@ -2614,19 +2614,6 @@ def build_public_projection(
     return validate_public_bundle(bundle, allow_statement_v3=include_public_statements)
 
 
-def publication_ordered(dossiers: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Newest publication first, finding id as the tie-breaker (DP-402).
-
-    The public read model serves dossiers in this order; the written bundle uses it
-    too, so the fingerprint of the file matches the one the API re-derives.
-    """
-    from dichiarazioni_pubbliche.public_api import parse_instant
-
-    return sorted(dossiers, key=lambda row: (
-        -(parse_instant(row["finding"].get("published_at")) or 0), str(row["finding_id"]),
-    ))
-
-
 def _atomic_write(path: Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=".tmp-", dir=path.parent)
