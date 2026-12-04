@@ -7,7 +7,10 @@ import os
 from pathlib import Path
 
 from .daily_auto_editor import project_daily_dossiers
-from .public_projection import ProductionPublicProjectionStore, build_public_projection, write_public_bundle
+from .public_projection import (
+    ProductionPublicProjectionStore, build_public_projection, publication_ordered,
+    write_public_bundle,
+)
 from .public_schema import projection_dataset_sha256, validate_public_bundle
 
 
@@ -22,7 +25,7 @@ def main() -> None:
         args.database_url, reviewer_authority_root=args.reviewer_authority_root,
     ))
     bundle["dossiers"].extend(project_daily_dossiers(args.database_url, args.reviewer_authority_root))
-    bundle["dossiers"].sort(key=lambda row: (row["claim_id"], row["finding_id"]))
+    bundle["dossiers"] = publication_ordered(bundle["dossiers"])
     bundle["dossier_count"] = len(bundle["dossiers"])
     bundle["dataset_sha256"] = projection_dataset_sha256(bundle)
     write_public_bundle(args.output, validate_public_bundle(bundle))
