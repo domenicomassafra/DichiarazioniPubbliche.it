@@ -168,6 +168,32 @@ editore ed eventuale traduttore se figurano nell'opera. Niente contenuti integra
 La rivalidazione continua a richiedere identità, parole esatte, privacy,
 controllo editoriale autenticato e assenza di contestazioni attive.
 
+### Primo percorso editoriale automatico
+
+Il percorso `dp-auto` verifica per ora un solo profilo a basso rischio, l'intervento
+scritto della senatrice Cristina Tajani nella seduta 310. Non approva in blocco i
+vecchi candidati `HELD`, non assume che una trascrizione incerta sia corretta e
+non firma ricevute di un modello. Controlla l'XML del Senato, la licenza del commit,
+la scheda ufficiale della persona, il giorno, l'hash e gli offset esatti. Il breve
+estratto non sostituisce il resoconto; lo si distingue dal titolo parafrasato e
+si pubblicano solo l'identità nella funzione pubblica e il passaggio rilevante.
+L'etichetta è Opinione, con una motivazione che non riscrive il giudizio come fatto.
+
+L'art. 85 GDPR si applica insieme agli artt. 136–139 del Codice privacy e alle
+[regole del Garante sull'essenzialità](https://www.garanteprivacy.it/home/docweb/-/docweb-display/docweb/9067692):
+non è un'esenzione generale. `dp-auto` applica la policy privacy ai campi esatti
+pubblicati, registra le sue decisioni e la revisione firmata nei registri già
+esistenti. A ogni export rilegge fonte, diritti, privacy, contestazioni e ricevuta.
+Una variazione o un'assenza di prove tiene fuori la dichiarazione. I permessi
+del primo profilo scadono dopo 30 giorni e il timer non li rinnova in silenzio.
+
+Sul MiniPC, dopo l'installazione e un backup verificato, preparare il profilo con
+`PYTHONPATH=poc python3 -m dichiarazioni_pubbliche.daily_auto_editor --database-url dichiarazioni_pubbliche --reviewer-authority-root "$HOME/.local/share/dichiarazioni-pubbliche/reviewer-authority"`.
+La preparazione iscrive la credenziale locale con l'autorità nativa e il candidato
+in `daily_statement` senza modificare i candidati storici. L'export trasforma il
+candidato validato in dossier v2 per i lettori già attivi. Non indebolisce il gate
+`AUTONOMOUS_V3_REVIEW_REQUIRED` dei vecchi dossier né attiva il consumer HTTP v3.
+
 Sul database storico del MiniPC, applicare `20261204-converge-dp638-daily-machine.sql`
 con `psql -v ON_ERROR_STOP=1 --single-transaction -f` dopo un backup completo
 verificato. La migrazione conserva tutte e quattro le tabelle precedenti in
