@@ -76,7 +76,10 @@ esac
 node_base=https://nodejs.org/dist/latest-v24.x
 cd "$stage"
 curl -fsS "$node_base/SHASUMS256.txt" |
-  awk -v suffix="-darwin-$arm.tar.gz" 'index($2, suffix) == length($2) - length(suffix) + 1' > node.sha256
+  awk -v suffix="-darwin-$arm.tar.gz" '
+    substr($2, length($2) - length(suffix) + 1) == suffix { print; count++ }
+    END { exit count != 1 }
+  ' > node.sha256
 read -r _ node_archive < node.sha256
 [[ "$node_archive" =~ ^node-v24\.[0-9]+\.[0-9]+-darwin-(arm64|x64)\.tar\.gz$ ]]
 curl -fsS -o "$node_archive" "$node_base/$node_archive"
