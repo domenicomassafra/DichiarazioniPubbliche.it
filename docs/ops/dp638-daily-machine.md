@@ -222,15 +222,16 @@ e continua a produrre lo stesso dossier.
 
 ### Il pilota del Senato legge la cattura durevole
 
-Il profilo del Senato leggeva il resoconto da `raw.githubusercontent.com` a ogni
-export. Il 4 dicembre 2026 `senato.it` ha risposto 403 a ogni richiesta
-automatica: con la rilettura di rete il dossier sarebbe sparito dal sito alla
-corsa successiva. Ora il resoconto si legge dal corpo durevole già verificato
-(`content_capture` + `CaptureBodyStore`, hash `1cb2b5fc…`), quindi un guasto
-della fonte non può svuotare il sito. Se la scheda ufficiale della persona non
-è raggiungibile, il legame con la persona resta provato dal resoconto stesso:
-URI ufficiale `dati.senato.it/osr/Persona/<did>` più il cognome registrato nella
-seduta. La scheda, quando risponde, resta il controllo principale.
+Il profilo del Senato faceva due letture di rete a ogni export: il resoconto
+Akoma da `raw.githubusercontent.com`, verificato con l'hash, e la scheda della
+persona su `dati.senato.it`. Il 4 dicembre 2026 entrambe rispondono (XML con
+l'hash atteso, scheda con redirect 302 seguito), quindi il dossier non è
+cambiato. Resta il fatto che una pubblicazione appesa a due host esterni si
+svuota da sola se uno dei due tace. Ora il resoconto si legge dal corpo durevole
+già verificato (`content_capture` + `CaptureBodyStore`, hash `1cb2b5fc…`) e la
+scheda è un controllo in più, non una condizione: se non risponde, il legame con
+la persona resta provato dall'URI ufficiale `dati.senato.it/osr/Persona/<did>`
+più il cognome registrato nella seduta.
 
 ### Le righe storiche non si ripubblicano da sole
 
