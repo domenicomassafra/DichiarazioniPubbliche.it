@@ -82,6 +82,10 @@ HISTORICAL_YEAR = re.compile(r"\b(?:1\d{3}|19[0-8]\d)\b")
 FILLER_ENDINGS = frozenset({
     "ecco", "cioè", "cioe", "allora", "quindi", "praticamente", "insomma",
     "vabbè", "vabbe", "beh", "mah", "appunto", "ok", "no", "sì", "si",
+    # a quote that stops on one of these was cut mid-sentence
+    "per", "di", "a", "con", "su", "tra", "fra", "che", "e", "o", "ma", "se",
+    "il", "lo", "la", "i", "gli", "le", "un", "uno", "una", "del", "della",
+    "dei", "delle", "al", "alla", "nel", "nella", "come", "perché", "perche",
 })
 MIN_QUOTE_WORDS = 4
 
