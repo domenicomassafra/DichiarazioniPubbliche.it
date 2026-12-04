@@ -58,7 +58,6 @@ INTENT_POLICY_VERSION = "intentionality-policy-v1"
 
 PUBLIC_ASSESSMENTS = PUBLISHABLE_ASSESSMENTS
 
-# Assessments that are legal to *hold* but never to publish as a verdict.
 NON_PUBLISHABLE_ASSESSMENTS: frozenset[VerificationAssessment] = frozenset(
     set(VerificationAssessment) - PUBLIC_ASSESSMENTS
 )
