@@ -100,10 +100,21 @@ class IntentVocabularyTests(unittest.TestCase):
 
     def test_every_assessment_maps_to_a_claim_level_intent(self):
         # The map is total over the assessment enum, and every target is
-        # claim-level (i.e. one of the four AssessmentIntent members).
+        # claim-level (i.e. one of the AssessmentIntent members).
         for assessment in VerificationAssessment:
             self.assertIn(assessment, ASSESSMENT_TO_INTENT)
             self.assertIn(ASSESSMENT_TO_INTENT[assessment], set(AssessmentIntent))
+
+    def test_new_public_labels_still_require_approved_review(self):
+        for assessment in ("OPINION", "NOT_VERIFIABLE", "PARTLY_TRUE"):
+            with self.subTest(assessment=assessment):
+                self.assertTrue(assess_publishability(_complete(assessment=assessment)).publishable)
+                self.assertEqual(
+                    assess_publishability(_complete(
+                        assessment=assessment, has_approved_review_event=False,
+                    )).reason,
+                    PublishabilityBlocker.NO_APPROVED_REVIEW_EVENT,
+                )
 
     def test_policy_inherits_the_existing_relation_prohibited_terms(self):
         # DP-301 asks us to extend the existing vocabulary guard pattern rather
