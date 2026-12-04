@@ -3,7 +3,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 
 from dichiarazioni_pubbliche.daily_auto_editor import (
-    Record, SENATE, signed_dossier,
+    Record, SENATE, official_person_verified, signed_dossier,
 )
 from dichiarazioni_pubbliche.public_schema import validate_dossier
 from dichiarazioni_pubbliche.reviewer_identity_authority import (
@@ -36,6 +36,18 @@ class DailyAutoEditorTests(unittest.TestCase):
         self.assertEqual(dossier['finding']['assessment'], 'OPINION')
         self.assertEqual(event.actor_ref, 'dp-auto')
         self.assertEqual(self.authority.resolve(receipt).record_version, event.record_version)
+
+    def test_person_is_bound_by_the_card_or_by_the_official_sitting_record(self):
+        self.assertTrue(official_person_verified(
+            'Scheda di attività Cristina Tajani', surname='Tajani', display_name='Tajani'))
+        self.assertTrue(official_person_verified(
+            None, surname='Tajani', display_name='Tajani'))
+        self.assertFalse(official_person_verified(
+            None, surname='Tajani', display_name='Pucciarelli'))
+        self.assertFalse(official_person_verified(
+            None, surname='Tajani', display_name=''))
+        self.assertFalse(official_person_verified(
+            'Scheda di attività Pucciarelli', surname='Tajani', display_name='Tajani'))
 
     def test_refuses_private_contact_even_in_editorial_explanation(self):
         profile = replace(self.profile, reason='Contatto privato: nome@example.org')

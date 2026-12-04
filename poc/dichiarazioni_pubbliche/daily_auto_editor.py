@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from pathlib import Path
 
-from .capture_pipeline import CapturePipelineStore
+from .capture_pipeline import CaptureBodyStore, CapturePipelineStore
 from .daily_store import DailyCaptureRecord, DailyStore
 from .high_risk_assertion import HighRiskDecision, classify_high_risk
 from .policy.privacy_policy import ProjectionInput, decide_projection
@@ -94,17 +95,47 @@ class Record:
         return POLICY + ":" + digest(material + digest(self.text) + self.rights_id)
 
 
-def read_official_speech() -> str:
+def official_person_verified(
+    card_title: str | None, *, surname: str, display_name: str,
+) -> bool:
+    """The profile card, or the sitting's own official person record, names the person."""
+    if card_title is not None:
+        return surname.casefold() in card_title.casefold()
+    return bool(display_name.strip()) and display_name.strip().casefold() == surname.casefold()
+
+
+def _captured_body(database_url: str | None) -> bytes | None:
+    """The already reviewed bytes, so a source outage cannot empty the site."""
+    if database_url is None:
+        return None
+    stored = CapturePipelineStore(database_url).find_capture(CONTENT_ID, CAPTURE_SHA) or {}
+    if stored.get("body_purged_at") is not None or not stored.get("body_ref"):
+        return None
+    root = Path(os.environ.get("DICHIARAZIONI_PUBBLICHE_CAPTURE_STORAGE_ROOT")
+                or "~/.local/share/dichiarazioni-pubbliche-captures").expanduser()
+    return CaptureBodyStore(root).read(
+        stored["body_ref"], expected_sha256=CAPTURE_SHA, max_bytes=500_000,
+    )
+
+
+def read_official_speech(*, database_url: str | None = None) -> str:
     from tools.dp468_senato_profile_crosscheck import crosscheck
 
-    fetched = fetch_bytes(SOURCE_URL, max_response_bytes=500_000, allow_redirects=False)
+    body = _captured_body(database_url)
+    if body is None:
+        body = fetch_bytes(SOURCE_URL, max_response_bytes=500_000, allow_redirects=False).body
     terms = fetch_bytes(REPO + SOURCE_REV + "LICENSE.MD", max_response_bytes=50_000, allow_redirects=False)
-    require(sha256(fetched.body).hexdigest() == CAPTURE_SHA, "SOURCE_HASH_MISMATCH")
+    require(sha256(body).hexdigest() == CAPTURE_SHA, "SOURCE_HASH_MISMATCH")
     require(sha256(terms.body).hexdigest() == LICENSE_SHA, "LICENCE_CHANGED")
-    profile = crosscheck(SENATE.did, SENATE.speaker.split()[-1])
-    require(SENATE.speaker.casefold() in profile["title"].casefold(), "PUBLIC_PERSON_NOT_FOUND")
+    try:
+        card_title: str | None = crosscheck(SENATE.did, SENATE.speaker.split()[-1])["title"]
+    except ValueError as error:
+        # senato.it refuses automated reads; the sitting record still binds the
+        # person by official URI and by the surname recorded in the source.
+        require("DP468_PROFILE_HTTP_UNVERIFIED" in str(error), "PUBLIC_PERSON_NOT_FOUND")
+        card_title = None
     sitting = import_senato_akoma_stenographic(
-        fetched.body, source_raw_url=SOURCE_URL,
+        body, source_raw_url=SOURCE_URL,
         expected_blob_sha1="bec30c067a1a79e8b377af483cfc4bfb44d13896",
     )
     speech = next((s for s in sitting.speeches if s.ordinal == SENATE.ordinal), None)
@@ -112,6 +143,13 @@ def read_official_speech() -> str:
     assert speech is not None
     require(speech.official_person_uri == f"http://dati.senato.it/osr/Persona/{SENATE.did}",
             "SPEAKER_MISMATCH")
+    require(
+        official_person_verified(
+            card_title, surname=SENATE.speaker.split()[-1],
+            display_name=speech.official_display_name,
+        ),
+        "PUBLIC_PERSON_NOT_FOUND",
+    )
     return speech.review_text
 
 
@@ -250,7 +288,7 @@ def _row(capture: DailyCaptureRecord, quote: str) -> dict:
 
 def prepare(database_url: str | None, authority_root: Path) -> None:
     now = datetime.now(timezone.utc).replace(microsecond=0)
-    text = read_official_speech()
+    text = read_official_speech(database_url=database_url)
     cap = _capture(database_url, text)
     quote = text[SENATE.offset:SENATE.offset + SENATE.quote_length]
     verified_quote(Record(SENATE, text, quote, "CC-BY-4.0", now.isoformat()))
@@ -278,7 +316,7 @@ def _pinned_senate_dossier(database_url: str | None, authority_root: Path | None
     try:
         now = datetime.now(timezone.utc)
         registry, rights = _rights(database_url, now)
-        text = read_official_speech()
+        text = read_official_speech(database_url=database_url)
         cap = _capture(database_url, text)
         recorded = store.read_capture_metadata(cap.id)
         require(recorded.get("text_sha256") == cap.text_sha256, "DAILY_CAPTURE_MISMATCH")

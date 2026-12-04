@@ -219,3 +219,15 @@ indipendenti di `daily_verdict`; il codice rifiuta la riga con
 I rifiuti non cancellano nulla: la riga resta nel database privato con il suo
 motivo e il timer successivo la ritenta. Il percorso del Senato resta invariato
 e continua a produrre lo stesso dossier.
+
+### Il pilota del Senato legge la cattura durevole
+
+Il profilo del Senato leggeva il resoconto da `raw.githubusercontent.com` a ogni
+export. Il 4 dicembre 2026 `senato.it` ha risposto 403 a ogni richiesta
+automatica: con la rilettura di rete il dossier sarebbe sparito dal sito alla
+corsa successiva. Ora il resoconto si legge dal corpo durevole già verificato
+(`content_capture` + `CaptureBodyStore`, hash `1cb2b5fc…`), quindi un guasto
+della fonte non può svuotare il sito. Se la scheda ufficiale della persona non
+è raggiungibile, il legame con la persona resta provato dal resoconto stesso:
+URI ufficiale `dati.senato.it/osr/Persona/<did>` più il cognome registrato nella
+seduta. La scheda, quando risponde, resta il controllo principale.
