@@ -104,10 +104,10 @@ def verified_quote(candidate: Candidate) -> str:
     require(bool(candidate.speaker_name.strip()), "SPEAKER_MISSING")
     require(bool(candidate.statement_date.strip()), "DATE_MISSING")
     try:
-        _date.fromisoformat(candidate.statement_date).isoformat()
+        canonical = _date.fromisoformat(candidate.statement_date).isoformat()
     except (TypeError, ValueError):
         raise ValueError("DP_AUTO_DATE_INVALID") from None
-    require(True, "DATE_INVALID")
+    require(canonical == candidate.statement_date, "DATE_INVALID")
     _public_https_url(candidate.source_url)
     return digest(quote)
 
