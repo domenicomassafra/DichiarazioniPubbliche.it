@@ -241,3 +241,38 @@ non passano dal revisore automatico: le catture storiche non hanno una riga
 fonti e i 12 HELD del 25–26 ottobre 2026 sono estratti di documenti e righe
 procedurali senza persona attribuita. Recuperarli richiede una migrazione
 dedicata; finché non c'è, restano privati.
+
+### La catena delle 29 fonti
+
+`dichiarazioni_pubbliche.daily_machine` chiude il giro che mancava: legge le 29
+fonti di `config/daily-sources.v1.json`, e per ogni contenuto nuovo crea la riga
+`source` e `content_item`, registra l'autorità di rilevanza
+(`DOCUMENTED_PUBLIC_ACTIVITY`), registra il record diritti privato della fonte,
+cattura il corpo durevole e ne estrae le citazioni esatte. Il servizio di
+rilascio lo esegue prima dell'export; se il modello o una fonte tace, la corsa
+del sito continua e resta nel giornale `DP638_DAILY_INTAKE_DEGRADED`.
+
+- **Modello**: CLIProxyAPI sul MiniPC, solo loopback `http://127.0.0.1:8317/v1`,
+  `opencode-go/deepseek-v4.1-flash`. La chiave non sta in un file: il servizio la
+  passa con `secret env CLIPROXYAPI_KEY_SERVIZI`. Un host diverso dal loopback o
+  un id di modello diverso da quello richiesto fanno fallire la chiamata
+  (`DP638_MODEL_ROUTE_NOT_LOOPBACK`, `DP638_MODEL_ROUTE_MISMATCH`). Il gateway
+  risponde con l'id a monte senza prefisso del fornitore: è ammesso solo
+  `<fornitore>/<id>`.
+- **Diritti**: decisione owner del 4 dicembre 2026 (RSS e YouTube, citazione
+  testuale con link, autore, data e fonte). Il record privato vale 90 giorni,
+  policy `dp638-public-feed-owner-20261204`, usi `FETCH`, `STORE_BODY`,
+  `PARSE_TEXT`, `EXTRACT_CANDIDATES`, `RESEARCH_CAPTURE_PRIVATE`, `LINK_PUBLIC`,
+  `QUOTATION_EXCERPT_PUBLIC`.
+- **Attribuzione**: prima di salvare, `attribution_holds` rifiuta il nome
+  dell'editore, della testata o del sito, un cognome che non compare accanto
+  alla citazione e una citazione storica (lettera, libro, autore del passato,
+  anno prima del 1990). La frase resta nel database privato come
+  `HELD_NO_SPEAKER`; niente nome inventato e niente data sbagliata.
+- **YouTube**: il testo viene dai sottotitoli pubblici
+  (`yt-dlp --write-auto-subs --write-subs --sub-langs it.*,it,it-orig`), non
+  dalla descrizione. Un video senza sottotitoli viene saltato.
+- **Pubblicazione**: invariata. `dp-auto` in `daily_source_editor` rilegge la
+  cattura, l'offset esatto, la persona, il link HTTPS, la data, i diritti
+  correnti, la privacy e le contestazioni; solo le opinioni ottengono il
+  dossier.

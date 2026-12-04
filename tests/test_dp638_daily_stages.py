@@ -23,7 +23,8 @@ class DailyStageTest(unittest.TestCase):
             SourceSpec("official", "Fonte ufficiale", "Istituzione", "official_archive", self.url),
             DiscoveredContent("official", "web", "one", "Resoconto", self.url, "2026-12-03T11:00:00Z"),
         )
-        self.binary = f"<article><p>{self.quote}</p></article>".encode()
+        self.text = f"Ada Verdi: {self.quote}"
+        self.binary = f"<article><p>{self.text}</p></article>".encode()
         self.digest = hashlib.sha256(self.binary).hexdigest()
         self.body_directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.body_directory.cleanup)
@@ -50,7 +51,7 @@ class DailyStageTest(unittest.TestCase):
 
     def test_exact_quote_and_two_passes_on_durable_capture(self):
         capture, text = self.load()
-        self.assertEqual(text, self.quote)
+        self.assertEqual(text, self.text)
         client = Mock()
         fabricated = {"quote": "La città apre un teatro.", "speaker": "Ada Verdi", "nature": "FACTUAL"}
         source_quote = {"quote": self.quote, "speaker": "Ada Verdi", "nature": "FACTUAL"}
@@ -84,7 +85,7 @@ class DailyStageTest(unittest.TestCase):
         rss = replace(self.item, source=replace(self.item.source, kind="public_rss"))
         capture, text = self.load(rss)
         self.assertEqual(capture.source_kind, "public_rss")
-        self.assertEqual(text, self.quote)
+        self.assertEqual(text, self.text)
         self.store.save_capture.assert_called_once()
 
     def test_held_capture_still_cannot_be_read(self):
@@ -96,7 +97,7 @@ class DailyStageTest(unittest.TestCase):
     def test_model_urls_alone_cannot_support_a_verdict(self):
         capture, text = self.load()
         self.store.read_statement.return_value = {
-            "quote": text, "speaker_name": "Ada Verdi", "claim_nature": "FACTUAL",
+            "quote": self.quote, "speaker_name": "Ada Verdi", "claim_nature": "FACTUAL",
             "capture_id": capture.id, "status": "CANDIDATE", "statement_date": "2026-12-03",
         }
         client = Mock()

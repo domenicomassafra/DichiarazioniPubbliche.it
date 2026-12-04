@@ -11,7 +11,7 @@ WorkingDirectory=%h/src/DichiarazioniPubbliche.it
 EnvironmentFile=%h/.config/dichiarazioni-pubbliche/runtime.env
 Environment=DICHIARAZIONI_PUBBLICHE_REVIEWER_AUTHORITY_ROOT=%h/.local/share/dichiarazioni-pubbliche/reviewer-authority
 ExecStart=/usr/bin/bash deploy/ops/daily_public_release.sh
-TimeoutStartSec=20min
+TimeoutStartSec=40min
 UMask=0077
 NoNewPrivileges=yes
 PrivateTmp=yes

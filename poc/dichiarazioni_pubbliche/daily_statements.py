@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from typing import Protocol
+from urllib.parse import urlsplit
 
 from dichiarazioni_pubbliche.daily_capture import DiscoveredItem
 from dichiarazioni_pubbliche.daily_store import DailyCaptureRecord, DailyStore
@@ -55,14 +57,73 @@ Estrai al massimo {limit} dichiarazioni. Rispondi con questo JSON:
 {{"statements":[{{"quote":"...","speaker":"...","speaker_role":"...","moment":"...","topic":"...","nature":"FACTUAL"}}]}}
 
 Regole vincolanti:
-- quote: copia un frammento contiguo del TESTO qui sopra, parola per parola, senza aggiungere punteggiatura o virgolette. Se il TESTO non ha punteggiatura, non aggiungerla.
+- quote: copia un frammento contiguo del TESTO qui sopra, parola per parola, senza aggiungere punteggiatura o virgolette. Se il TESTO non ha punteggiatura, non aggiungerla. Al massimo 400 caratteri.
 - speaker: nome e cognome della persona che pronuncia la frase, prese dal TESTO o dal titolo. Se nel testo non e' chiaro chi parla, scrivi "".
 - speaker_role: ruolo o carica se il testo lo dice, altrimenti "".
 - moment: per un video/audio il minuto nel formato mm:ss; per un articolo il numero di paragrafo, per esempio "par. 3".
 - topic: 2-5 parole, il tema della dichiarazione.
 - nature: "FACTUAL" se afferma un fatto controllabile; "OPINION" se e' un giudizio, un'opinione o una promessa.
 - Salta saluti, conduzione, pubblicita' e frasi senza un contenuto.
+- Non citare la redazione, l'editore, l'agenzia o il giornalista come persona che dichiara, se il testo non gli attribuisce un'affermazione tra virgolette.
 """
+
+
+PUBLISHER_FREE_LABELS = frozenset({"www", "com", "it", "net", "org", "eu"})
+ATTRIBUTION_WINDOW = 900
+PUBLIC_SUFFIX = (".it", ".com", ".net", ".org", ".eu", ".news", ".info", ".tv")
+# A letter, a book or a dead author is not a statement made today.
+HISTORICAL_CITATION = re.compile(
+    r"\b(?:scrive(?:va)?|cit(?:a|o|ava|ato)|diceva|sosteneva|aveva (?:detto|scritto)"
+    r"|nel (?:suo|loro) (?:libro|saggio|volume)|nell['’]?(?:opera|lettera|saggio)"
+    r"|in una lettera)\b"
+)
+HISTORICAL_YEAR = re.compile(r"\b(?:1\d{3}|19[0-8]\d)\b")
+
+
+def _source_names(publisher: str, url: str) -> set[str]:
+    """The outlet itself is never the person who speaks."""
+
+
+def _normalized(value: object) -> str:
+    return " ".join(value.split()).casefold() if isinstance(value, str) else ""
+
+
+def _source_names(publisher: str, url: str) -> set[str]:
+    names = {_normalized(publisher)}
+    host = urlsplit(url).hostname or ""
+    if host.startswith("www."):
+        host = host[4:]
+    for suffix in PUBLIC_SUFFIX:
+        if host.endswith(suffix):
+            host = host[: -len(suffix)]
+            break
+    names.update(_normalized(label) for label in host.split("."))
+    return {name for name in names if name and name not in PUBLISHER_FREE_LABELS}
+
+
+def attribution_holds(
+    speaker: str, publisher: str, url: str, title: str, text: str, offset: int,
+) -> bool:
+    """A deterministic check that the named person is in the text near the quote.
+
+    A quote whose speaker is the outlet, or whose surname never appears beside
+    the words, keeps the words but loses the name: it stays private.
+    """
+    name = _normalized(speaker)
+    if not name or name in _source_names(publisher, url):
+        return False
+    tokens = [token for token in name.split() if len(token) > 2]
+    if not tokens:
+        return False
+    window = _normalized(text[max(0, offset - ATTRIBUTION_WINDOW): offset]).replace("’", "'")
+    surname = tokens[-1]
+    position = window.rfind(surname)
+    if position < 0:
+        return surname in _normalized(title)
+    lead_in = window[max(0, position - 120):position]
+    if HISTORICAL_CITATION.search(lead_in) or HISTORICAL_YEAR.search(lead_in):
+        return False
+    return True
 
 
 @dataclass(frozen=True)
@@ -115,10 +176,16 @@ def extract_statements(
             or quote not in text or nature not in {"FACTUAL", "OPINION"}
         ):
             continue
+        speaker = bounded_text(row.get("speaker"), 120).strip()
+        if speaker and not attribution_holds(
+            speaker, item.source.publisher, item.content.canonical_url,
+            item.content.title, text, text.index(quote),
+        ):
+            speaker = ""
         statements.append(
             ExtractedStatement(
                 quote=quote,
-                speaker=bounded_text(row.get("speaker"), 120).strip(),
+                speaker=speaker,
                 speaker_role=bounded_text(row.get("speaker_role"), 160).strip(),
                 moment=bounded_text(row.get("moment"), 40).strip(),
                 topic=bounded_text(row.get("topic"), 120).strip(),
