@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 from dichiarazioni_pubbliche.domain_vocabulary import (
     ClaimType,
     FindingPublicationStatus,
+    PUBLISHABLE_ASSESSMENTS,
     VerificationAssessment,
 )
 from dichiarazioni_pubbliche.public_internal_guard import forbidden_public_internal_paths
@@ -54,17 +55,6 @@ PUBLIC_FINDING_STATUSES = frozenset(
         FindingPublicationStatus.DISPUTED,
         FindingPublicationStatus.CORRECTED,
         FindingPublicationStatus.RETRACTED,
-    }
-)
-
-PUBLISHABLE_ASSESSMENTS = frozenset(
-    {
-        VerificationAssessment.SUPPORTED,
-        VerificationAssessment.FACTUALLY_FALSE,
-        VerificationAssessment.OUTDATED_DATA,
-        VerificationAssessment.OPINION,
-        VerificationAssessment.NOT_VERIFIABLE,
-        VerificationAssessment.PARTLY_TRUE,
     }
 )
 

@@ -121,3 +121,44 @@ esistenti e preparare una migrazione di convergenza separata se necessario.
 Il backup e il restore drill includono tutte e quattro le nuove tabelle. Il
 timer giornaliero, l'invio di riepiloghi e la pubblicazione restano fuori da
 questa fondazione.
+
+## Rilascio web giornaliero
+
+Il servizio `dichiarazioni-pubbliche-public-release.service` esporta sul MiniPC
+i dossier che superano la rivalidazione di produzione. La proiezione si
+ricostruisce da PostgreSQL a ogni corsa. Una revoca può quindi togliere un
+dossier anche quando non arrivano nuove dichiarazioni. Lo stato storico
+`daily_statement.PUBLISHED` non concede accesso alla proiezione.
+
+Se cambiano i dati pubblici o il commit installato, il servizio invia il solo
+indice già validato al Mac Studio per la build Astro con Node 24. Recupera i
+file compilati, usa DP481 per preparare la release sul MiniPC, ripete il
+controllo sui dati, poi attiva con confronto sul puntatore corrente e verifica
+HTTP. Il ripristino della vecchia release è ammesso solo se tutti i suoi
+dossier sono ancora identici a quelli autorizzati nella nuova. Il Mac Studio
+serve per la compilazione quando il contenuto o il commit cambiano.
+
+Il timer nativo gira alle 12:00 Europe/Rome. Dopo la promozione del codice
+approvato nel mirror e l'installazione delle unità versionate, eseguire
+`systemctl --user enable --now dichiarazioni-pubbliche-public-release.timer`
+e avviare subito il servizio. Per la prima build di un nuovo commit passare
+`DP638_RELEASE_GIT_SHA` al servizio una volta. Il commit deve già essere in
+`origin/main` sul Mac Studio. Le corse successive leggono il commit dalla
+release attiva. I template Healthchecks registrano l'esito del servizio.
+
+## Fonte aperta e citazioni dalla stampa
+
+Per un resoconto non RSS, il Senato pubblica i documenti Akoma Ntoso su
+[GitHub con licenza CC BY 4.0](https://github.com/SenatoDellaRepubblica/AkomaNtosoBulkData).
+Il produttore DP-468 lega testo, estratto e persona a una versione immutabile.
+La decisione del 24/10 copre la sola discovery privata. Per la prima uscita
+servono l'attestazione di riuso dell'esatto estratto e i controlli correnti
+di privacy, attribuzione, revisione editoriale e contestazioni.
+
+Per le fonti della stampa il blocco `RIGHTS_HOLD` resta attivo. Un percorso
+per citazioni brevi richiede una decisione sulla citazione pubblica del
+singolo estratto, legata a fonte, autore, uso e attribuzione. Per una
+citazione usata a fini di critica o discussione, il limite si valuta
+rispetto allo scopo e all'utilizzazione economica dell'opera. Un link da
+solo non fonda il diritto di riprodurre le parole. Il registro DP-305 resta
+il punto di controllo del permesso pubblico.

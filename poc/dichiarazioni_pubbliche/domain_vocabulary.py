@@ -51,6 +51,17 @@ class VerificationAssessment(StrEnum):
     UNRESOLVED = "UNRESOLVED"
 
 
+PUBLISHABLE_ASSESSMENTS = frozenset(
+    {
+        VerificationAssessment.SUPPORTED,
+        VerificationAssessment.FACTUALLY_FALSE,
+        VerificationAssessment.OUTDATED_DATA,
+        VerificationAssessment.OPINION,
+        VerificationAssessment.NOT_VERIFIABLE,
+        VerificationAssessment.PARTLY_TRUE,
+    }
+)
+
 class FindingPublicationStatus(StrEnum):
     INTERNAL_CANDIDATE = "INTERNAL_CANDIDATE"
     PUBLISH = "PUBLISH"

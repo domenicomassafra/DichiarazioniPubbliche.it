@@ -33,6 +33,7 @@ from dichiarazioni_pubbliche.openapi import (  # noqa: E402
     fictional_dossier,
     openapi_document_bytes,
 )
+from dichiarazioni_pubbliche.domain_vocabulary import PUBLISHABLE_ASSESSMENTS
 from dichiarazioni_pubbliche.public_api import (  # noqa: E402
     API_BASE_PATH,
     DEFAULT_LIMIT,
@@ -977,12 +978,8 @@ class OpenApiContractTest(unittest.TestCase):
     def test_examples_validate_against_the_declared_dossier_schema(self):
         schema = self.document["components"]["schemas"]["Dossier"]
         self.assertIn("relations", schema["properties"])
-        self.assertEqual(
-            schema["properties"]["finding"]["properties"]["assessment"]["enum"],
-            ["FACTUALLY_FALSE", "NOT_VERIFIABLE", "OPINION", "OUTDATED_DATA", "PARTLY_TRUE", "SUPPORTED"],
-        )
-        # A non-publishable assessment must not be expressible.
-        self.assertNotIn("UNRESOLVED", schema["properties"]["finding"]["properties"]["assessment"]["enum"])
+        assessment = schema["properties"]["finding"]["properties"]["assessment"]["enum"]
+        self.assertEqual(assessment, sorted(PUBLISHABLE_ASSESSMENTS))
 
     def test_fictional_examples_are_labelled(self):
         for example in (
