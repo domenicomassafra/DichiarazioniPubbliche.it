@@ -6,12 +6,14 @@ cd "$(dirname "$0")/../.."
 export PYTHONPATH="$PWD/poc" PYTHONDONTWRITEBYTECODE=1
 root="$HOME/.local/share/dichiarazioni-pubbliche/host-release"
 origin=http://127.0.0.1:18090
+# PrivateTmp in a user unit remaps root-owned system SSH includes.
+ssh_options=(-F "$HOME/.ssh/config" -o BatchMode=yes -o ConnectTimeout=10)
 
 scratch="$(mktemp -d)"
 studio=""
 cleanup() {
   if [[ -n "$studio" ]]; then
-    ssh -o BatchMode=yes -o ConnectTimeout=10 macstudio "rm -r -- '$studio'" || true
+    ssh "${ssh_options[@]}" macstudio "rm -r -- '$studio'" || true
   fi
   rm -r -- "$scratch"
 }
@@ -52,11 +54,11 @@ if [[ "$sha" = "$installed_sha" && "$same_projection" = True ]]; then
   exit 0
 fi
 
-studio_tmp="$(ssh -o BatchMode=yes -o ConnectTimeout=10 macstudio 'mktemp -d /tmp/dp638.XXXXXXXX')"
+studio_tmp="$(ssh "${ssh_options[@]}" macstudio 'mktemp -d /tmp/dp638.XXXXXXXX')"
 [[ "$studio_tmp" =~ ^/tmp/dp638\.[a-zA-Z0-9]+$ ]]
 studio="$studio_tmp"
-scp -q -o BatchMode=yes -o ConnectTimeout=10 "$scratch/projection/index.json" "macstudio:$studio/index.json"
-ssh -o BatchMode=yes -o ConnectTimeout=10 macstudio bash -s -- "$studio" "$sha" <<'BUILD' |
+scp -q "${ssh_options[@]}" "$scratch/projection/index.json" "macstudio:$studio/index.json"
+ssh "${ssh_options[@]}" macstudio bash -s -- "$studio" "$sha" <<'BUILD' |
 set -euo pipefail
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 export COPYFILE_DISABLE=1
