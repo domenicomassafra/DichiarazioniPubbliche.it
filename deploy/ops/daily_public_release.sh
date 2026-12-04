@@ -29,6 +29,12 @@ verify() {
 export_projection() {
   python3 -m dichiarazioni_pubbliche.daily_publication --output "$1" >&2
 }
+intake() {
+  # Best effort: a feed or model failure must not stop the site from updating.
+  "$HOME/.local/bin/secret" env CLIPROXYAPI_KEY_SERVIZI -- \
+    python3 -m dichiarazioni_pubbliche.daily_machine >&2 \
+    || echo DP638_DAILY_INTAKE_DEGRADED >&2
+}
 
 verify > "$scratch/current.json"
 read -r current installed_sha < <(python3 - "$scratch/current.json" <<'PY'
@@ -41,6 +47,7 @@ PY
 )
 sha="${DP638_RELEASE_GIT_SHA:-$installed_sha}"
 [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+intake
 export_projection "$scratch/projection"
 read -r first_dataset same_projection safe_rollback < <(python3 -   "$root/releases/$current/projection/index.json" "$scratch/projection/index.json" <<'PY'
 import sys
