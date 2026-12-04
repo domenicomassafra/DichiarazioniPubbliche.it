@@ -199,3 +199,44 @@ con `psql -v ON_ERROR_STOP=1 --single-transaction -f` dopo un backup completo
 verificato. La migrazione conserva tutte e quattro le tabelle precedenti in
 `dp638_legacy` e crea le nuove in `public`. I vecchi stati PUBLISHED restano
 privati nell'archivio. I nuovi candidati ripartono dalla cattura comprovata.
+
+### Revisione automatica di ogni candidato
+
+`daily_source_editor` estende `dp-auto` dai soli profili fissati a ogni riga di
+`daily_statement` con stato `CANDIDATE`. Per ciascuna riga rilegge il corpo
+durevole con lo stesso parser, ricalcola l'hash del testo, verifica le parole
+esatte all'offset, pretende una persona con nome, un link HTTPS pubblico, la
+data completa e un record diritti corrente che permetta `EXTRACT_CANDIDATES`
+sull'esatto hash e tipo del corpo. Poi applica la privacy sui campi pubblicati,
+il controllo del rischio alto e la sospensione da contestazione, e firma un
+evento di revisione con la credenziale locale `dp-auto`.
+
+Solo le opinioni vengono riviste e pubblicate in questa fase: l'etichetta è
+Opinione e la motivazione dice che è un giudizio, non un fatto controllabile.
+Una dichiarazione `FACTUAL` resta privata finché non esistono i due passaggi
+indipendenti di `daily_verdict`; il codice rifiuta la riga con
+`DP_AUTO_FACTUAL_LANE_PENDING` invece di etichettare come opinione un fatto.
+I rifiuti non cancellano nulla: la riga resta nel database privato con il suo
+motivo e il timer successivo la ritenta. Il percorso del Senato resta invariato
+e continua a produrre lo stesso dossier.
+
+### Il pilota del Senato legge la cattura durevole
+
+Il profilo del Senato leggeva il resoconto da `raw.githubusercontent.com` a ogni
+export. Il 4 dicembre 2026 `senato.it` ha risposto 403 a ogni richiesta
+automatica: con la rilettura di rete il dossier sarebbe sparito dal sito alla
+corsa successiva. Ora il resoconto si legge dal corpo durevole già verificato
+(`content_capture` + `CaptureBodyStore`, hash `1cb2b5fc…`), quindi un guasto
+della fonte non può svuotare il sito. Se la scheda ufficiale della persona non
+è raggiungibile, il legame con la persona resta provato dal resoconto stesso:
+URI ufficiale `dati.senato.it/osr/Persona/<did>` più il cognome registrato nella
+seduta. La scheda, quando risponde, resta il controllo principale.
+
+### Le righe storiche non si ripubblicano da sole
+
+L'archivio `dp638_legacy` (282 righe) e i 12 `statement_candidate` rimasti `HELD`
+non passano dal revisore automatico: le catture storiche non hanno una riga
+`content_capture` nel formato nuovo, non esiste un record diritti per le loro
+fonti e i 12 HELD del 25–26 ottobre 2026 sono estratti di documenti e righe
+procedurali senza persona attribuita. Recuperarli richiede una migrazione
+dedicata; finché non c'è, restano privati.
