@@ -7,7 +7,7 @@
     "recorded_on": "content_item.metadata.ingestion_relevance"
   },
   "limits": {
-    "max_items_per_run": 20,
+    "max_items_per_run": 30,
     "max_items_per_source": 3,
     "max_capture_chars": 60000,
     "max_statements_per_capture": 8
