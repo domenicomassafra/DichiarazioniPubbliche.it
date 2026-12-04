@@ -13,7 +13,7 @@ const RECORD_FIELDS = new Set([
 ]);
 const KINDS = new Set(["finding", "statement", "content", "person", "topic"]);
 const ASSESSMENTS = new Set([
-  "SUPPORTED", "FACTUALLY_FALSE", "OUTDATED_DATA",
+  "SUPPORTED", "FACTUALLY_FALSE", "OUTDATED_DATA", "OPINION", "NOT_VERIFIABLE", "PARTLY_TRUE",
   "INSUFFICIENT_EVIDENCE", "UNRESOLVED",
 ]);
 const PUBLIC_FINDING_STATUSES = new Set(["PUBLISH", "DISPUTED", "CORRECTED", "RETRACTED"]);

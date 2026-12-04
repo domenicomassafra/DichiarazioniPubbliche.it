@@ -26,7 +26,7 @@ if (demo && !previewMode) throw new Error("Preview content is forbidden outside 
 // A published content ID never licenses a different revision or an unreviewed
 // statement: both source URL and the approved finding ID set must agree.
 const publicStatuses = new Set(["PUBLISH", "DISPUTED", "CORRECTED", "RETRACTED"]);
-const publicAssessments = new Set(["SUPPORTED", "FACTUALLY_FALSE", "OUTDATED_DATA"]);
+const publicAssessments = new Set(["SUPPORTED", "FACTUALLY_FALSE", "OUTDATED_DATA", "OPINION", "NOT_VERIFIABLE", "PARTLY_TRUE"]);
 const published = dossiers.filter((dossier) =>
   publicStatuses.has(dossier.finding.publication_status) &&
   (publicAssessments.has(dossier.finding.assessment) || (previewMode && demo))

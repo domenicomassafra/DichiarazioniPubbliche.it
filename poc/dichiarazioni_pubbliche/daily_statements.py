@@ -1,34 +1,39 @@
-"""DP-638 — statements: exact quote, resolved speaker, moment, topic."""
+"""Extract exact candidate quotes into the private daily store."""
 from __future__ import annotations
 
 import hashlib
-import html
 import json
-import re
-import subprocess
-import sys
-import tempfile
-import time
-import unicodedata
-import urllib.error
-import urllib.request
-from dataclasses import dataclass, field
-from datetime import date, datetime, timezone
-from html.parser import HTMLParser
-from pathlib import Path
-from typing import Any, Callable, Iterable, Sequence
+from dataclasses import dataclass
+from typing import Protocol
 
-from dichiarazioni_pubbliche.daily_capture import Capture, DiscoveredItem
-from dichiarazioni_pubbliche.daily_model import ModelClient
-from dichiarazioni_pubbliche.daily_text import (
-    DailyMachineError,
-    _search_form,
-    bounded_text,
-    find_verbatim,
-    parse_model_json,
-)
+from dichiarazioni_pubbliche.daily_capture import DiscoveredItem
+from dichiarazioni_pubbliche.daily_store import DailyCaptureRecord, DailyStore
+from dichiarazioni_pubbliche.private_capture_rights import SourceFamilyUseGuard
 
-# --------------------------------------------------------------------------
+
+class ModelReply(Protocol):
+    @property
+    def text(self) -> str: ...
+
+
+class ModelClient(Protocol):
+    def complete(
+        self, model: str, messages: list[dict[str, str]], *,
+        operation: str, max_tokens: int,
+    ) -> ModelReply: ...
+
+
+def bounded_text(value: object, limit: int) -> str:
+    return value[:limit] if isinstance(value, str) else ""
+
+
+def parse_model_json(value: str) -> dict:
+    payload = json.loads(value)
+    if not isinstance(payload, dict) or not payload:
+        raise ValueError("DAILY_MODEL_RESPONSE_INVALID")
+    return payload
+
+
 STATEMENT_SYSTEM_PROMPT = (
     "Sei un estrattore di dichiarazioni pubbliche. Riporti solo frasi che una "
     "persona identificabile ha effettivamente pronunciato o scritto nel testo "
@@ -72,13 +77,13 @@ class ExtractedStatement:
 def extract_statements(
     client: ModelClient,
     model: str,
-    capture: Capture,
+    captured_text: str,
     item: DiscoveredItem,
     *,
     limit: int = 8,
     max_chars: int = 24000,
 ) -> list[ExtractedStatement]:
-    text = capture.body[:max_chars]
+    text = captured_text[:max_chars]
     messages = [
         {"role": "system", "content": STATEMENT_SYSTEM_PROMPT},
         {
@@ -102,10 +107,13 @@ def extract_statements(
     for row in rows:
         if not isinstance(row, dict):
             continue
-        quote = bounded_text(row.get("quote"), 1200).strip()
-        if not quote:
+        quote = row.get("quote")
+        nature = row.get("nature")
+        if (
+            not isinstance(quote, str) or not quote or len(quote) > 1200
+            or quote not in text or nature not in {"FACTUAL", "OPINION"}
+        ):
             continue
-        nature = str(row.get("nature") or "FACTUAL").strip().upper()
         statements.append(
             ExtractedStatement(
                 quote=quote,
@@ -113,61 +121,68 @@ def extract_statements(
                 speaker_role=bounded_text(row.get("speaker_role"), 160).strip(),
                 moment=bounded_text(row.get("moment"), 40).strip(),
                 topic=bounded_text(row.get("topic"), 120).strip(),
-                nature="OPINION" if nature == "OPINION" else "FACTUAL",
+                nature=nature,
             )
         )
     return statements[:limit]
 
 
-_NAME_TOKEN = re.compile(r"[^\W\d_][\w'’.-]{1,}", re.UNICODE)
-
-
-def _name_tokens(name: str) -> list[str]:
-    return [token for token in _NAME_TOKEN.findall(name or "") if len(token) >= 3]
-
-
-def resolve_speaker(statement: ExtractedStatement, capture: Capture, item: DiscoveredItem) -> str:
-    """Return the resolved speaker key, or an empty string when unattributable."""
-
-    tokens = _name_tokens(statement.speaker)
-    if len(tokens) < 2:
-        return ""
-    haystack, _ = _search_form(capture.body + "\n" + item.content.title)
-    if not all((" " + token.casefold()) in (" " + haystack) for token in tokens):
-        return ""
-    return "person:" + "-".join(token.casefold() for token in tokens)
-
-
-def moment_selection(
-    quote_start: int,
-    quote_end: int,
-    capture: Capture,
-    moment_label: str,
-) -> dict[str, Any]:
-    """Locate the moment of a quote in the capture: caption time or paragraph."""
-
-    if capture.segments:
-        search_text = "\n".join(segment.text for segment in capture.segments)
-        found = find_verbatim(search_text, capture.body[quote_start:quote_end])
-        if found is not None:
-            consumed = 0
-            for segment in capture.segments:
-                consumed += len(segment.text) + 1
-                if consumed > found[0]:
-                    seconds = segment.start_ms // 1000
-                    return {
-                        "moment_ms": segment.start_ms,
-                        "moment_label": f"{seconds // 60:02d}:{seconds % 60:02d}",
-                        "moment_kind": "CAPTION_TIME",
-                    }
-    paragraph = capture.body[: quote_start].count("\n\n") + 1
-    if capture.body[:quote_start].count("\n") > paragraph:
-        paragraph = capture.body[:quote_start].count("\n") + 1
-    return {
-        "moment_ms": None,
-        "moment_label": moment_label or f"par. {paragraph}",
-        "moment_kind": "PARAGRAPH",
-        "moment_paragraph": paragraph,
-    }
-
-
+def persist_statements(
+    store: DailyStore,
+    client: ModelClient,
+    model: str,
+    capture: DailyCaptureRecord,
+    captured_text: str,
+    item: DiscoveredItem,
+    source_use_guard: SourceFamilyUseGuard,
+    *,
+    limit: int,
+) -> list[tuple[str, ExtractedStatement]]:
+    if (
+        item.source.kind in {"public_rss", "rss"}
+        or item.source.id != capture.source_id or item.content.canonical_url != capture.url
+        or hashlib.sha256(captured_text.encode()).hexdigest() != capture.text_sha256
+    ):
+        raise ValueError("DAILY_STATEMENT_SOURCE_MISMATCH")
+    day = item.published_day
+    source_use_guard.bind_capture(content_id=capture.content_id, url=capture.url)
+    source_use_guard.require(
+        "EXTRACT_CANDIDATES", content_sha256=capture.content_sha256,
+        media_type=capture.media_type,
+    )
+    statements = extract_statements(client, model, captured_text, item, limit=limit)
+    factual_candidates = []
+    seen_ids = set()
+    for statement in statements:
+        offset = captured_text.index(statement.quote)
+        if captured_text.find(statement.quote, offset + 1) != -1:
+            continue
+        identity = "\0".join((capture.id, str(offset), statement.quote))
+        statement_id = "statement:" + hashlib.sha256(identity.encode()).hexdigest()[:32]
+        if statement_id in seen_ids:
+            continue
+        seen_ids.add(statement_id)
+        paragraph = captured_text[:offset].count("\n\n") + 1
+        status = "CANDIDATE" if statement.speaker else "HELD_NO_SPEAKER"
+        store.save_statement(
+            {
+                "id": statement_id, "capture_id": capture.id, "content_id": capture.content_id,
+                "source_id": capture.source_id, "source_url": capture.url,
+                "source_title": item.content.title, "source_publisher": item.source.publisher,
+                "source_published_at": item.content.published_at, "statement_date": day,
+                "quote": statement.quote, "quote_offset": offset,
+                "moment_label": f"par. {paragraph}",
+                "speaker_name": statement.speaker, "speaker_role": statement.speaker_role,
+                "claim_nature": statement.nature, "status": status,
+                "status_reason": "" if statement.speaker else "SPEAKER_MISSING",
+                "extraction_model": model, "topic": statement.topic,
+            },
+            capture=capture, captured_text=captured_text, source_use_guard=source_use_guard,
+        )
+        current = store.read_statement(statement_id)
+        if (
+            current.get("status") == "CANDIDATE" and current.get("claim_nature") == "FACTUAL"
+            and current.get("speaker_name") == statement.speaker and current.get("verdict") is None
+        ):
+            factual_candidates.append((statement_id, statement))
+    return factual_candidates

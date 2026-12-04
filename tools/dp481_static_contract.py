@@ -32,6 +32,7 @@ RECORD_FIELDS = frozenset({
 })
 RECORD_KINDS = frozenset({"finding", "statement", "content", "person", "topic"})
 ASSESSMENTS = frozenset({"SUPPORTED", "FACTUALLY_FALSE", "OUTDATED_DATA",
+                         "OPINION", "NOT_VERIFIABLE", "PARTLY_TRUE",
                          "INSUFFICIENT_EVIDENCE", "UNRESOLVED"})
 PUBLIC_FINDING_STATUSES = frozenset({"PUBLISH", "DISPUTED", "CORRECTED", "RETRACTED"})
 

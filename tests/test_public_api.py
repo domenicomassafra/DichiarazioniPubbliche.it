@@ -979,7 +979,7 @@ class OpenApiContractTest(unittest.TestCase):
         self.assertIn("relations", schema["properties"])
         self.assertEqual(
             schema["properties"]["finding"]["properties"]["assessment"]["enum"],
-            ["FACTUALLY_FALSE", "OUTDATED_DATA", "SUPPORTED"],
+            ["FACTUALLY_FALSE", "NOT_VERIFIABLE", "OPINION", "OUTDATED_DATA", "PARTLY_TRUE", "SUPPORTED"],
         )
         # A non-publishable assessment must not be expressible.
         self.assertNotIn("UNRESOLVED", schema["properties"]["finding"]["properties"]["assessment"]["enum"])

@@ -62,6 +62,9 @@ PUBLISHABLE_ASSESSMENTS = frozenset(
         VerificationAssessment.SUPPORTED,
         VerificationAssessment.FACTUALLY_FALSE,
         VerificationAssessment.OUTDATED_DATA,
+        VerificationAssessment.OPINION,
+        VerificationAssessment.NOT_VERIFIABLE,
+        VerificationAssessment.PARTLY_TRUE,
     }
 )
 

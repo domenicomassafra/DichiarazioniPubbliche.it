@@ -156,7 +156,8 @@ typed 400, never a silently empty page.
   schema, every endpoint returns 503. It never serves partial data and never
   invents a placeholder record.
 - Assessments are limited to the publishable set: SUPPORTED, FACTUALLY_FALSE,
-  OUTDATED_DATA. INSUFFICIENT_EVIDENCE and UNRESOLVED are not publishable and so
+  OUTDATED_DATA, OPINION, NOT_VERIFIABLE and PARTLY_TRUE.
+  INSUFFICIENT_EVIDENCE and UNRESOLVED are not publishable and so
   never appear in a public response.
 - An empty public dataset means "nothing has been published yet", not "no records
   exist". Absence is not a finding.

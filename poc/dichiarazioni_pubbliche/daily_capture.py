@@ -1,34 +1,23 @@
-"""DP-638 — discovery over the source registry and capture of one item.
-
-Discovery asks each configured feed for its public items; capture turns one item
-into text: the article body, the platform captions, or a transcription.
-"""
+"""Discover daily sources and read text from an authorized durable capture."""
 from __future__ import annotations
 
 import hashlib
-import html
-import json
-import re
-import subprocess
-import sys
-import tempfile
-import time
-import unicodedata
-import urllib.error
-import urllib.request
-from dataclasses import dataclass, field
-from datetime import date, datetime, timezone
-from html.parser import HTMLParser
-from pathlib import Path
-from typing import Any, Callable, Iterable, Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Callable, Iterable
+from zoneinfo import ZoneInfo
 
-from dichiarazioni_pubbliche.caption_adapter import CaptionSegment, parse_youtube_json3
+from dichiarazioni_pubbliche.capture_pipeline import (
+    CaptureBodyStore,
+    CapturePipelineStore,
+    StdlibVisibleTextParser,
+)
 from dichiarazioni_pubbliche.daily_config import DailyConfig, SourceSpec
-from dichiarazioni_pubbliche.daily_model import ModelClient, ModelReply, fetch_text
-from dichiarazioni_pubbliche.daily_text import DailyMachineError, html_to_text, sha256_text
+from dichiarazioni_pubbliche.daily_store import DailyCaptureRecord, DailyStore
+from dichiarazioni_pubbliche.private_capture_rights import SourceFamilyUseGuard
 from dichiarazioni_pubbliche.source_adapters import DiscoveredContent, discover_source
+from dichiarazioni_pubbliche.source_watcher import FetchedBytes, MAX_DISCOVERY_RESPONSE_BYTES
 
-# --------------------------------------------------------------------------
 
 @dataclass(frozen=True)
 class DiscoveredItem:
@@ -39,11 +28,14 @@ class DiscoveredItem:
     def published_day(self) -> str:
         value = (self.content.published_at or "").strip()
         if not value:
-            return date.today().isoformat()
+            raise ValueError("DAILY_ITEM_PUBLICATION_DATE_REQUIRED")
         try:
-            return datetime.fromisoformat(value.replace("Z", "+00:00")).date().isoformat()
+            published = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            if published.tzinfo is not None:
+                published = published.astimezone(ZoneInfo("Europe/Rome"))
+            return published.date().isoformat()
         except ValueError:
-            return date.today().isoformat()
+            raise ValueError("DAILY_ITEM_PUBLICATION_DATE_REQUIRED")
 
 
 def discover(
@@ -75,174 +67,66 @@ def discover(
     return items[:limit], failures
 
 
-
-# --------------------------------------------------------------------------
-_VTT_TIME = re.compile(r"(\d{2}):(\d{2}):(\d{2})\.(\d{3})\s*-->\s*(?:\d{2}:\d{2}:\d{2}\.\d{3})?", re.MULTILINE)
-
-
-def parse_vtt(payload: str) -> list[CaptionSegment]:
-    segments: list[CaptionSegment] = []
-    start_ms = 0
-    seen: set[str] = set()
-    for block in re.split(r"\r?\n\r?\n", payload or ""):
-        match = _VTT_TIME.search(block)
-        if not match:
-            continue
-        start_ms = (
-            int(match.group(1)) * 3600_000
-            + int(match.group(2)) * 60_000
-            + int(match.group(3)) * 1000
-            + int(match.group(4))
-        )
-        lines = [
-            line
-            for line in block[match.end() :].splitlines()
-            if line.strip() and "-->" not in line and not _VTT_TIME.match(line)
-        ]
-        text = html.unescape(" ".join(" ".join(lines).split()))
-        text = re.sub(r"<[^>]+>", "", text).strip()
-        if not text or text in seen:
-            continue
-        seen.add(text)
-        segments.append(
-            CaptionSegment(
-                segment_index=len(segments),
-                start_ms=start_ms,
-                end_ms=start_ms,
-                text=text,
-            )
-        )
-    return segments
-
-
-@dataclass(frozen=True)
-class Capture:
-    kind: str
-    url: str
-    body: str
-    segments: tuple[CaptionSegment, ...] = ()
-    metadata: dict[str, Any] = field(default_factory=dict)
-
-    @property
-    def moment_count(self) -> int:
-        return len(self.segments)
-
-
-def _run_command(command: Sequence[str], *, timeout: float = 600.0) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(  # noqa: S603
-        list(command),
-        capture_output=True,
-        text=True,
-        timeout=timeout,
-        check=False,
+def load_capture(
+    daily_store: DailyStore,
+    capture_store: CapturePipelineStore,
+    body_store: CaptureBodyStore,
+    source_use_guard: SourceFamilyUseGuard,
+    *,
+    content_id: str,
+    item: DiscoveredItem,
+    content_sha256: str,
+) -> tuple[DailyCaptureRecord, str]:
+    if item.source.kind in {"public_rss", "rss"}:
+        raise ValueError("DAILY_CAPTURE_RIGHTS_HOLD")
+    capture = capture_store.find_capture(content_id, content_sha256)
+    if (
+        capture is None
+        or capture["content_id"] != content_id
+        or capture["final_url"] != item.content.canonical_url
+        or capture["content_sha256"] != content_sha256
+        or capture["status"] != "CAPTURED"
+        or capture["rights_status"] != "CLEARED"
+        or capture["hold_status"] != "NONE"
+        or capture["retention_class"] not in {"DURABLE_PRIVATE", "DURABLE_PROVENANCE"}
+        or capture["body_purged_at"] is not None
+        or not capture["body_ref"]
+    ):
+        raise ValueError("DAILY_CAPTURE_NOT_AVAILABLE")
+    url = capture["final_url"]
+    media_type = capture["media_type"]
+    charset = (capture.get("metadata") or {}).get("response_charset")
+    parser = StdlibVisibleTextParser(extract_metadata=False)
+    if (
+        (capture["parser_method"], capture["parser_version"])
+        != (parser.parser_method, parser.parser_version)
+        or (charset is not None and not isinstance(charset, str))
+    ):
+        raise ValueError("DAILY_CAPTURE_UNSUPPORTED_PARSER")
+    source_use_guard.bind_capture(content_id=content_id, url=url)
+    source_use_guard.bind_fetched(final_url=url)
+    pins = {"content_sha256": content_sha256, "media_type": media_type}
+    source_use_guard.require("PARSE_TEXT", **pins)
+    raw = body_store.read(
+        capture["body_ref"], expected_sha256=content_sha256,
+        max_bytes=MAX_DISCOVERY_RESPONSE_BYTES,
     )
-
-
-def capture_youtube(
-    item: DiscoveredItem,
-    *,
-    runner: Callable[..., subprocess.CompletedProcess[str]] = _run_command,
-    workdir: Path | None = None,
-    transcriber: Callable[[Path], str] | None = None,
-) -> Capture:
-    url = item.content.canonical_url
-    temporary = Path(workdir or tempfile.mkdtemp(prefix="dp638-yt-"))
-    temporary.mkdir(parents=True, exist_ok=True)
-    template = str(temporary / "%(id)s.%(ext)s")
-    captions: list[CaptionSegment] = []
-    method = "captions"
-    try:
-        runner(
-            [
-                "yt-dlp",
-                "--skip-download",
-                "--write-subs",
-                "--write-auto-subs",
-                "--sub-langs",
-                "it,it-orig,it.*,en",
-                "--sub-format",
-                "json3/vtt",
-                "--no-warnings",
-                "-o",
-                template,
-                url,
-            ],
-            timeout=300.0,
-        )
-        for path in sorted(temporary.glob("*.json3")):
-            payload = json.loads(path.read_text("utf-8", "replace") or "{}")
-            captions = parse_youtube_json3(payload)
-            if captions:
-                break
-        if not captions:
-            for path in sorted(temporary.glob("*.vtt")):
-                captions = parse_vtt(path.read_text("utf-8", "replace"))
-                if captions:
-                    break
-        body = "\n".join(segment.text for segment in captions)
-        if not captions and transcriber is not None:
-            method = "asr"
-            audio = temporary / "audio.mp3"
-            runner(
-                [
-                    "yt-dlp",
-                    "-f",
-                    "bestaudio",
-                    "--extract-audio",
-                    "--audio-format",
-                    "mp3",
-                    "--audio-quality",
-                    "5",
-                    "--no-warnings",
-                    "-o",
-                    str(temporary / "audio.%(ext)s"),
-                    url,
-                ],
-                timeout=1800.0,
-            )
-            body = transcriber(audio)
-            captions = [
-                CaptionSegment(segment_index=0, start_ms=0, end_ms=0, text=line)
-                for line in body.splitlines()
-                if line.strip()
-            ]
-        if not body.strip():
-            raise DailyMachineError("CAPTURE_EMPTY_TRANSCRIPT")
-        return Capture(
-            kind=method,
-            url=url,
-            body=body,
-            segments=tuple(captions),
-            metadata={"segment_count": len(captions), "title": item.content.title},
-        )
-    finally:
-        if workdir is None:
-            shutil.rmtree(temporary, ignore_errors=True)
-
-
-def capture_article(
-    item: DiscoveredItem,
-    *,
-    fetcher: Callable[..., tuple[int, str]] = fetch_text,
-) -> Capture:
-    url = item.content.canonical_url
-    status, markup = fetcher(url)
-    if status != 200 or not markup:
-        raise DailyMachineError(f"CAPTURE_HTTP_{status}")
-    body = html_to_text(markup)
-    if len(body) < 200:
-        raise DailyMachineError("CAPTURE_EMPTY_TEXT")
-    return Capture(kind="article", url=url, body=body, metadata={"title": item.content.title})
-
-
-def capture_item(
-    item: DiscoveredItem,
-    *,
-    article_fetcher: Callable[..., tuple[int, str]] = fetch_text,
-    youtube_capture: Callable[..., Capture] = capture_youtube,
-) -> Capture:
-    if item.source.kind == "youtube_channel" or item.content.platform == "youtube":
-        return youtube_capture(item)
-    return capture_article(item, fetcher=article_fetcher)
-
-
+    result = parser.parse(FetchedBytes(raw, url, 200, media_type, charset, len(raw)))
+    if result.status != "SUCCEEDED" or not result.canonical_text:
+        raise ValueError("DAILY_CAPTURE_PARSE_FAILED")
+    if capture != capture_store.find_capture(content_id, content_sha256):
+        raise ValueError("DAILY_CAPTURE_CHANGED")
+    source_use_guard.require("PARSE_TEXT", **pins)
+    text = result.canonical_text
+    record = DailyCaptureRecord(
+        id=capture["id"], content_capture_id=capture["id"], content_id=content_id,
+        source_id=item.source.id, kind="article", url=url, char_count=len(text),
+        content_sha256=content_sha256, text_sha256=hashlib.sha256(text.encode()).hexdigest(),
+        media_type=media_type,
+    )
+    if not daily_store.save_capture(record, captured_text=text, source_use_guard=source_use_guard):
+        current = daily_store.read_capture_metadata(record.id)
+        fields = ("content_id", "content_capture_id", "source_id", "url", "content_sha256", "text_sha256")
+        if any(current.get(field) != getattr(record, field) for field in fields):
+            raise ValueError("DAILY_CAPTURE_NOT_LINKED")
+    return record, text
