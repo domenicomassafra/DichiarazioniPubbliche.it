@@ -91,15 +91,12 @@ FILLER_ENDINGS = frozenset({
 MIN_QUOTE_WORDS = 4
 
 
-def _source_names(publisher: str, url: str) -> set[str]:
-    """The outlet itself is never the person who speaks."""
-
-
 def _normalized(value: object) -> str:
     return " ".join(value.split()).casefold() if isinstance(value, str) else ""
 
 
 def _source_names(publisher: str, url: str) -> set[str]:
+    """The outlet itself is never the person who speaks."""
     names = {_normalized(publisher)}
     host = urlsplit(url).hostname or ""
     if host.startswith("www."):
