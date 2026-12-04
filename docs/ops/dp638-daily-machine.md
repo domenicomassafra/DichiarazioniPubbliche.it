@@ -231,3 +231,12 @@ della fonte non può svuotare il sito. Se la scheda ufficiale della persona non
 è raggiungibile, il legame con la persona resta provato dal resoconto stesso:
 URI ufficiale `dati.senato.it/osr/Persona/<did>` più il cognome registrato nella
 seduta. La scheda, quando risponde, resta il controllo principale.
+
+### Le righe storiche non si ripubblicano da sole
+
+L'archivio `dp638_legacy` (282 righe) e i 12 `statement_candidate` rimasti `HELD`
+non passano dal revisore automatico: le catture storiche non hanno una riga
+`content_capture` nel formato nuovo, non esiste un record diritti per le loro
+fonti e i 12 HELD del 25–26 ottobre 2026 sono estratti di documenti e righe
+procedurali senza persona attribuita. Recuperarli richiede una migrazione
+dedicata; finché non c'è, restano privati.
