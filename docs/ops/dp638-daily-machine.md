@@ -145,6 +145,8 @@ e avviare subito il servizio. Per la prima build di un nuovo commit passare
 `DP638_RELEASE_GIT_SHA` al servizio una volta. Il commit deve già essere in
 `origin/main` sul Mac Studio. Le corse successive leggono il commit dalla
 release attiva. I template Healthchecks registrano l'esito del servizio.
+Il servizio usa l'alias `macstudio` in `~/.ssh/config`: con `PrivateTmp`
+attivo, OpenSSH rifiuta gli include di sistema appartenenti a root.
 
 ## Fonte aperta e citazioni dalla stampa
 
@@ -156,13 +158,15 @@ servono l'attestazione di riuso dell'esatto estratto e i controlli correnti
 di privacy, attribuzione, revisione editoriale e contestazioni.
 
 La decisione del 4 dicembre 2026 ammette fonti RSS e YouTube e citazioni
-testuali con link, autore, data, luogo o testata, accompagnate dalla nostra
-spiegazione. Gli articoli 66 e 70 della legge 633/1941 coprono rispettivamente,
-alle condizioni previste, discorsi pubblici d'interesse politico o
-amministrativo a fini informativi e citazioni per critica o discussione.
+testuali con link, autore, data e fonte, accompagnate dalla nostra spiegazione.
+Non attribuisce al feed o al canale una licenza generale. L'[articolo 66](https://www.gazzettaufficiale.it/atto/serie_generale/caricaArticolo?art.codiceRedazionale=041U0633&art.dataPubblicazioneGazzetta=1941-07-16&art.flagTipoArticolo=0&art.idArticolo=66&art.idGruppo=13&art.idSottoArticolo=1&art.idSottoArticolo1=10&art.progressivo=0&art.versione=1)
+della legge 633/1941 riguarda i discorsi pubblici d'interesse politico o
+amministrativo e richiede anche il luogo del discorso. L'[articolo 70](https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:legge:1941-04-22;633~art70)
+ammette citazioni per critica o discussione, nei limiti dello scopo e senza
+concorrenza allo sfruttamento economico dell'opera; indica titolo, autore,
+editore ed eventuale traduttore se figurano nell'opera. Niente contenuti integrali.
 La rivalidazione continua a richiedere identità, parole esatte, privacy,
 controllo editoriale autenticato e assenza di contestazioni attive.
-[Normattiva, testo degli articoli 66 e 70](https://www.normattiva.it/atto/caricaDettaglioAtto?atto.articolo.numero=9&atto.articolo.sottoArticolo=1&atto.articolo.tipoArticolo=0&atto.codiceRedazionale=003G0093&atto.dataPubblicazioneGazzetta=2003-04-14)
 
 Sul database storico del MiniPC, applicare `20261204-converge-dp638-daily-machine.sql`
 con `psql -v ON_ERROR_STOP=1 --single-transaction -f` dopo un backup completo

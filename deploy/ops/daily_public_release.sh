@@ -6,12 +6,14 @@ cd "$(dirname "$0")/../.."
 export PYTHONPATH="$PWD/poc" PYTHONDONTWRITEBYTECODE=1
 root="$HOME/.local/share/dichiarazioni-pubbliche/host-release"
 origin=http://127.0.0.1:18090
+# PrivateTmp in a user unit remaps root-owned system SSH includes.
+ssh_options=(-F "$HOME/.ssh/config" -o BatchMode=yes -o ConnectTimeout=10)
 
 scratch="$(mktemp -d)"
 studio=""
 cleanup() {
   if [[ -n "$studio" ]]; then
-    ssh -o BatchMode=yes -o ConnectTimeout=10 macstudio "rm -r -- '$studio'" || true
+    ssh "${ssh_options[@]}" macstudio "rm -r -- '$studio'" || true
   fi
   rm -r -- "$scratch"
 }
@@ -19,7 +21,11 @@ trap 'cleanup' EXIT
 mkdir "$scratch/build"
 
 release() { python3 tools/dp481_minipc_release.py --root "$root" "$@"; }
-verify() { release verify --origin "$origin"; }
+verify() {
+  # systemd's Type=simple reports restart before the HTTP listener is ready.
+  curl -fsS -o /dev/null --retry 5 --retry-connrefused --retry-delay 1 --max-time 2 \
+    "$origin/api/v1/health" && release verify --origin "$origin"
+}
 export_projection() {
   python3 -m dichiarazioni_pubbliche.daily_publication --output "$1" >&2
 }
@@ -52,11 +58,11 @@ if [[ "$sha" = "$installed_sha" && "$same_projection" = True ]]; then
   exit 0
 fi
 
-studio_tmp="$(ssh -o BatchMode=yes -o ConnectTimeout=10 macstudio 'mktemp -d /tmp/dp638.XXXXXXXX')"
+studio_tmp="$(ssh "${ssh_options[@]}" macstudio 'mktemp -d /tmp/dp638.XXXXXXXX')"
 [[ "$studio_tmp" =~ ^/tmp/dp638\.[a-zA-Z0-9]+$ ]]
 studio="$studio_tmp"
-scp -q -o BatchMode=yes -o ConnectTimeout=10 "$scratch/projection/index.json" "macstudio:$studio/index.json"
-ssh -o BatchMode=yes -o ConnectTimeout=10 macstudio bash -s -- "$studio" "$sha" <<'BUILD' |
+scp -q "${ssh_options[@]}" "$scratch/projection/index.json" "macstudio:$studio/index.json"
+ssh "${ssh_options[@]}" macstudio bash -s -- "$studio" "$sha" <<'BUILD' |
 set -euo pipefail
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 export COPYFILE_DISABLE=1
@@ -74,7 +80,10 @@ esac
 node_base=https://nodejs.org/dist/latest-v24.x
 cd "$stage"
 curl -fsS "$node_base/SHASUMS256.txt" |
-  awk -v suffix="-darwin-$arm.tar.gz" 'index($2, suffix) == length($2) - length(suffix) + 1' > node.sha256
+  awk -v suffix="-darwin-$arm.tar.gz" '
+    substr($2, length($2) - length(suffix) + 1) == suffix { print; count++ }
+    END { exit count != 1 }
+  ' > node.sha256
 read -r _ node_archive < node.sha256
 [[ "$node_archive" =~ ^node-v24\.[0-9]+\.[0-9]+-darwin-(arm64|x64)\.tar\.gz$ ]]
 curl -fsS -o "$node_archive" "$node_base/$node_archive"
