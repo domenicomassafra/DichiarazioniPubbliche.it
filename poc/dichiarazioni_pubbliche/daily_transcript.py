@@ -70,8 +70,9 @@ def subtitle_file(directory: Path) -> Path:
 
 
 def transcript_fetcher(url: str, *, max_response_bytes: int = 0) -> FetchedBytes:
-    binary = shutil.which("yt-dlp")
-    if binary is None:
+    # A user unit's PATH does not include ~/.local/bin.
+    binary = shutil.which("yt-dlp") or str(Path.home() / ".local/bin/yt-dlp")
+    if not Path(binary).is_file():
         raise TranscriptUnavailable("DP638_YTDLP_MISSING")
     with tempfile.TemporaryDirectory(prefix="dp638-yt-") as directory:
         root = Path(directory)
