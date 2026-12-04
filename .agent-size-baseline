@@ -110,8 +110,8 @@
   "poc/dichiarazioni_pubbliche/provenance_quarantine_persistence.py": 25811,
   "poc/dichiarazioni_pubbliche/public_api.py": 76258,
   "poc/dichiarazioni_pubbliche/public_http_client.py": 22915,
-  "poc/dichiarazioni_pubbliche/public_projection.py": 149400,
-  "poc/dichiarazioni_pubbliche/public_schema.py": 59465,
+  "poc/dichiarazioni_pubbliche/public_projection.py": 149352,
+  "poc/dichiarazioni_pubbliche/public_schema.py": 59306,
   "poc/dichiarazioni_pubbliche/publication_review_control.py": 29880,
   "poc/dichiarazioni_pubbliche/queue_runtime.py": 71052,
   "poc/dichiarazioni_pubbliche/queue_store.py": 128488,
@@ -179,7 +179,7 @@
   "tests/test_privacy_runtime.py": 21446,
   "tests/test_private_candidate_batch.py": 20182,
   "tests/test_provenance_revalidation_persistence.py": 20138,
-  "tests/test_public_api.py": 50012,
+  "tests/test_public_api.py": 49897,
   "tests/test_public_projection.py": 52426,
   "tests/test_public_projection_postgres_tamper.py": 44931,
   "tests/test_public_schema.py": 24302,
@@ -202,7 +202,7 @@
   "web/scripts/dp431_rebuild.py": 21719,
   "web/src/components/ExploreClient.tsx": 27315,
   "web/src/lib/publicStatementSearchV3.ts": 21162,
-  "web/src/lib/searchIndex.ts": 20070,
+  "web/src/lib/searchIndex.ts": 19958,
   "web/src/styles/legacy.css": 66483,
   "web/src/styles/primitives.css": 47409
 }
