@@ -4,18 +4,23 @@ from pathlib import Path
 
 
 class ReceiptIntegrityCases:
-    def test_rights_blocked_child_is_written_and_read_back(self):
+    def test_ingestion_blocked_child_is_written_and_read_back(self):
         self.write_registry([{
             "id": "official-rss", "kind": "public_rss", "name": "Public feed"
         }])
         store = self.fake_store_type()
-        first = self.run_full(store, lambda source: [])
+        store.relevance_allowed = False
+
+        def discover(source):
+            return [self.item(source["id"], 1)]
+
+        first = self.run_full(store, discover)
         self.assertEqual(first.status, "COMPLETED")
         rows = store.list_source_poll_sources(first.run_id)
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["status"], "BLOCKED")
-        self.assertEqual(rows[0]["error_category"], "RIGHTS_HOLD")
-        replay = self.run_full(store, lambda source: [])
+        self.assertEqual(rows[0]["error_category"], "INGESTION_RELEVANCE_MISSING")
+        replay = self.run_full(store, discover)
         self.assertEqual(replay.status, "SKIPPED_ALREADY_COMPLETED")
         self.assertEqual(replay[0].status, "BLOCKED")
 

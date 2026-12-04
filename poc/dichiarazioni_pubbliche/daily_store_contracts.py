@@ -15,3 +15,9 @@ FACTUAL_VERDICTS = frozenset({
     "NOT_VERIFIABLE",
     "CONTRADICTORY_WITH_ITSELF",
 })
+
+
+def candidate_use(source_kind: str | None) -> str:
+    if source_kind in {"public_rss", "rss", "youtube_channel"}:
+        return "PARSE_TEXT"
+    return "EXTRACT_CANDIDATES"

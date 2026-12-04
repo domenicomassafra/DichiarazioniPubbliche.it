@@ -80,11 +80,17 @@ class DailyStageTest(unittest.TestCase):
         saved = self.store.save_verdict.call_args.args[1]
         self.assertEqual((saved["verdict"], saved["model_calls"]), ("MOSTLY_TRUE", 2))
 
-    def test_rights_hold_fails_before_load(self):
+    def test_rss_uses_the_current_capture_without_a_second_extraction_grant(self):
         rss = replace(self.item, source=replace(self.item.source, kind="public_rss"))
-        with self.assertRaisesRegex(ValueError, "RIGHTS_HOLD"):
-            self.load(rss)
-        self.capture_store.find_capture.assert_not_called()
+        capture, text = self.load(rss)
+        self.assertEqual(capture.source_kind, "public_rss")
+        self.assertEqual(text, self.quote)
+        self.store.save_capture.assert_called_once()
+
+    def test_held_capture_still_cannot_be_read(self):
+        self.capture_store.find_capture.return_value["hold_status"] = "DISPUTE_HOLD"
+        with self.assertRaisesRegex(ValueError, "CAPTURE_NOT_AVAILABLE"):
+            self.load()
         self.store.save_capture.assert_not_called()
 
     def test_model_urls_alone_cannot_support_a_verdict(self):

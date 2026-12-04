@@ -15,7 +15,7 @@ cleanup() {
   fi
   rm -r -- "$scratch"
 }
-trap cleanup EXIT
+trap 'cleanup' EXIT
 mkdir "$scratch/build"
 
 release() { python3 tools/dp481_minipc_release.py --root "$root" "$@"; }

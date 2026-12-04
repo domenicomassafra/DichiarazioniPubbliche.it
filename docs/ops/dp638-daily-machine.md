@@ -39,9 +39,9 @@ aggiornamenti temporali ai job storici. Il censimento DP-304 registra queste
 tabelle come set di migrazione versionato; lo schema canonico v1 resta intatto.
 La cattura punta a un record già presente in content_capture; il corpo resta
 nel CaptureBodyStore esistente. Lo store richiede un SourceFamilyUseGuard
-che autorizzi EXTRACT_CANDIDATES, diritti CLEARED, hold NONE, retention
-DURABLE_PRIVATE o DURABLE_PROVENANCE e un corpo ancora disponibile. Le fonti
-public_rss e rss restano bloccate dal gate RIGHTS_HOLD. La cattura lega
+che autorizzi EXTRACT_CANDIDATES, o PARSE_TEXT per RSS e YouTube. La cattura
+deve essere CLEARED, senza sospensioni, con retention DURABLE_PRIVATE o
+DURABLE_PROVENANCE e un corpo ancora disponibile. La cattura lega
 contenuto, fonte e URL; la dichiarazione lega inoltre cattura, hash e URL con
 una chiave esterna composta e verifica la citazione all'offset esatto.
 Le righe daily_capture sono immutabili. Il chiamante deve leggere il corpo
@@ -155,10 +155,17 @@ La decisione del 24/10 copre la sola discovery privata. Per la prima uscita
 servono l'attestazione di riuso dell'esatto estratto e i controlli correnti
 di privacy, attribuzione, revisione editoriale e contestazioni.
 
-Per le fonti della stampa il blocco `RIGHTS_HOLD` resta attivo. Un percorso
-per citazioni brevi richiede una decisione sulla citazione pubblica del
-singolo estratto, legata a fonte, autore, uso e attribuzione. Per una
-citazione usata a fini di critica o discussione, il limite si valuta
-rispetto allo scopo e all'utilizzazione economica dell'opera. Un link da
-solo non fonda il diritto di riprodurre le parole. Il registro DP-305 resta
-il punto di controllo del permesso pubblico.
+La decisione del 4 dicembre 2026 ammette fonti RSS e YouTube e citazioni
+testuali con link, autore, data, luogo o testata, accompagnate dalla nostra
+spiegazione. Gli articoli 66 e 70 della legge 633/1941 coprono rispettivamente,
+alle condizioni previste, discorsi pubblici d'interesse politico o
+amministrativo a fini informativi e citazioni per critica o discussione.
+La rivalidazione continua a richiedere identità, parole esatte, privacy,
+controllo editoriale autenticato e assenza di contestazioni attive.
+[Normattiva, testo degli articoli 66 e 70](https://www.normattiva.it/atto/caricaDettaglioAtto?atto.articolo.numero=9&atto.articolo.sottoArticolo=1&atto.articolo.tipoArticolo=0&atto.codiceRedazionale=003G0093&atto.dataPubblicazioneGazzetta=2003-04-14)
+
+Sul database storico del MiniPC, applicare `20261204-converge-dp638-daily-machine.sql`
+con `psql -v ON_ERROR_STOP=1 --single-transaction -f` dopo un backup completo
+verificato. La migrazione conserva tutte e quattro le tabelle precedenti in
+`dp638_legacy` e crea le nuove in `public`. I vecchi stati PUBLISHED restano
+privati nell'archivio. I nuovi candidati ripartono dalla cattura comprovata.

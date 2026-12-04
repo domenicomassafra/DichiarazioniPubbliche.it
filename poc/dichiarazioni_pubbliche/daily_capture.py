@@ -10,10 +10,12 @@ from zoneinfo import ZoneInfo
 from dichiarazioni_pubbliche.capture_pipeline import (
     CaptureBodyStore,
     CapturePipelineStore,
+    ParserAdapter,
     StdlibVisibleTextParser,
 )
 from dichiarazioni_pubbliche.daily_config import DailyConfig, SourceSpec
 from dichiarazioni_pubbliche.daily_store import DailyCaptureRecord, DailyStore
+from dichiarazioni_pubbliche.daily_store_contracts import candidate_use
 from dichiarazioni_pubbliche.private_capture_rights import SourceFamilyUseGuard
 from dichiarazioni_pubbliche.source_adapters import DiscoveredContent, discover_source
 from dichiarazioni_pubbliche.source_watcher import FetchedBytes, MAX_DISCOVERY_RESPONSE_BYTES
@@ -76,9 +78,8 @@ def load_capture(
     content_id: str,
     item: DiscoveredItem,
     content_sha256: str,
+    parser: ParserAdapter | None = None,
 ) -> tuple[DailyCaptureRecord, str]:
-    if item.source.kind in {"public_rss", "rss"}:
-        raise ValueError("DAILY_CAPTURE_RIGHTS_HOLD")
     capture = capture_store.find_capture(content_id, content_sha256)
     if (
         capture is None
@@ -96,7 +97,7 @@ def load_capture(
     url = capture["final_url"]
     media_type = capture["media_type"]
     charset = (capture.get("metadata") or {}).get("response_charset")
-    parser = StdlibVisibleTextParser(extract_metadata=False)
+    parser = parser or StdlibVisibleTextParser(extract_metadata=False)
     if (
         (capture["parser_method"], capture["parser_version"])
         != (parser.parser_method, parser.parser_version)
@@ -122,11 +123,17 @@ def load_capture(
         id=capture["id"], content_capture_id=capture["id"], content_id=content_id,
         source_id=item.source.id, kind="article", url=url, char_count=len(text),
         content_sha256=content_sha256, text_sha256=hashlib.sha256(text.encode()).hexdigest(),
-        media_type=media_type,
+        media_type=media_type, source_kind=item.source.kind,
     )
     if not daily_store.save_capture(record, captured_text=text, source_use_guard=source_use_guard):
         current = daily_store.read_capture_metadata(record.id)
         fields = ("content_id", "content_capture_id", "source_id", "url", "content_sha256", "text_sha256")
-        if any(current.get(field) != getattr(record, field) for field in fields):
+        if (
+            any(current.get(field) != getattr(record, field) for field in fields)
+            or (
+                candidate_use(record.source_kind) == "PARSE_TEXT"
+                and str(current.get("source_type")).lower() != record.source_kind
+            )
+        ):
             raise ValueError("DAILY_CAPTURE_NOT_LINKED")
     return record, text

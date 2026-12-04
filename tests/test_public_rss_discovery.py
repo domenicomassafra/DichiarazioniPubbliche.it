@@ -43,7 +43,7 @@ class PublicRssTests(unittest.TestCase):
         self.source = {
             "id": "official-source", "name": "Fonte pubblica",
             "kind": "public_rss", "poll_minutes": 1440,
-            "max_items_per_poll": 1, "rights_status": "RIGHTS_HOLD",
+            "max_items_per_poll": 1, "rights_status": "UNKNOWN",
             "discovery_url": "https://example.org/rss.xml",
             "content_policy": {"metadata_only": True},
         }
@@ -84,7 +84,7 @@ class PublicRssTests(unittest.TestCase):
         self.assertEqual(discover_source_result(self.source, feed_xml="<rss/>").error_category, "MALFORMED_RESPONSE")
         self.assertEqual(discover_source_result(self.source, feed_xml=RSS, max_response_bytes=10).status, "FAILED")
 
-    def test_full_source_receipt_is_discovery_only_and_idempotent(self):
+    def test_full_source_receipt_uses_normal_ingestion_controls_and_is_idempotent(self):
         with tempfile.TemporaryDirectory() as root:
             registry = Path(root) / "sources.json"
             registry.write_text(json.dumps({"schema_version": 1, "sources": [self.source]}))
@@ -105,9 +105,7 @@ class PublicRssTests(unittest.TestCase):
             run = run_registry(registry, store, **kwargs)
             self.assertEqual(run.status, "COMPLETED")
             self.assertEqual(run[0].status, "BLOCKED")
-            self.assertEqual(run[0].error_category, "RIGHTS_HOLD")
-            self.assertEqual(run.counters["discovered"], 1)
-            self.assertEqual(run.counters["omitted_items"], 1)
+            self.assertEqual(run[0].error_category, "INGESTION_RELEVANCE_MISSING")
             self.assertEqual(run.counters["content_upserts"], 0)
             self.assertEqual(run.counters["jobs_enqueued"], 0)
             self.assertEqual(store.jobs, [])
@@ -116,7 +114,7 @@ class PublicRssTests(unittest.TestCase):
             self.assertEqual(replay.status, "SKIPPED_ALREADY_COMPLETED")
             self.assertEqual(calls, [self.source["id"]])
 
-    def test_production_registry_official_endpoints_rights_hold(self):
+    def test_production_registry_official_endpoints_without_category_hold(self):
         registry = json.loads((ROOT / "config/source-registry.v1.json").read_text())
         for source_id, domain in (
             ("official-camera-temi", "documenti.camera.it"),
@@ -124,7 +122,7 @@ class PublicRssTests(unittest.TestCase):
         ):
             source = next(s for s in registry["sources"] if s["id"] == source_id)
             self.assertEqual(source["kind"], "public_rss")
-            self.assertEqual(source["rights_status"], "RIGHTS_HOLD")
+            self.assertEqual(source["rights_status"], "UNKNOWN")
             self.assertTrue(source["content_policy"]["metadata_only"])
             self.assertIn(domain, source["discovery_url"])
             self.assertLessEqual(source["max_items_per_poll"], 20)

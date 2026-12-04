@@ -8,6 +8,7 @@ from typing import Protocol
 
 from dichiarazioni_pubbliche.daily_capture import DiscoveredItem
 from dichiarazioni_pubbliche.daily_store import DailyCaptureRecord, DailyStore
+from dichiarazioni_pubbliche.daily_store_contracts import candidate_use
 from dichiarazioni_pubbliche.private_capture_rights import SourceFamilyUseGuard
 
 
@@ -139,15 +140,14 @@ def persist_statements(
     limit: int,
 ) -> list[tuple[str, ExtractedStatement]]:
     if (
-        item.source.kind in {"public_rss", "rss"}
-        or item.source.id != capture.source_id or item.content.canonical_url != capture.url
+        item.source.id != capture.source_id or item.content.canonical_url != capture.url
         or hashlib.sha256(captured_text.encode()).hexdigest() != capture.text_sha256
     ):
         raise ValueError("DAILY_STATEMENT_SOURCE_MISMATCH")
     day = item.published_day
     source_use_guard.bind_capture(content_id=capture.content_id, url=capture.url)
     source_use_guard.require(
-        "EXTRACT_CANDIDATES", content_sha256=capture.content_sha256,
+        candidate_use(capture.source_kind), content_sha256=capture.content_sha256,
         media_type=capture.media_type,
     )
     statements = extract_statements(client, model, captured_text, item, limit=limit)

@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 
 from dichiarazioni_pubbliche.daily_statements import ModelClient, bounded_text, parse_model_json
 from dichiarazioni_pubbliche.daily_store import DailyCaptureRecord, DailyStore
-from dichiarazioni_pubbliche.daily_store_contracts import FACTUAL_VERDICTS
+from dichiarazioni_pubbliche.daily_store_contracts import FACTUAL_VERDICTS, candidate_use
 from dichiarazioni_pubbliche.private_capture_rights import SourceFamilyUseGuard
 
 _PROMPT = (
@@ -56,7 +56,7 @@ def persist_verdict(
     passes = []
     for model, operation in ((verdict_model, "VERDICT"), (check_model, "VERDICT_CHECK")):
         source_use_guard.require(
-            "EXTRACT_CANDIDATES", content_sha256=capture.content_sha256,
+            candidate_use(capture.source_kind), content_sha256=capture.content_sha256,
             media_type=capture.media_type,
         )
         response = client.complete(
@@ -89,7 +89,7 @@ def persist_verdict(
     else:
         explanation = bounded_text(first.get("explanation"), 1200)
     source_use_guard.require(
-        "EXTRACT_CANDIDATES", content_sha256=capture.content_sha256,
+        candidate_use(capture.source_kind), content_sha256=capture.content_sha256,
         media_type=capture.media_type,
     )
     return store.save_verdict(statement_id, {
