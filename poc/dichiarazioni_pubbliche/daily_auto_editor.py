@@ -187,7 +187,8 @@ def _privacy_review(database_url: str | None, record: Record, *, prepare=False) 
         require(replay.allowed, "PRIVACY_NOT_CURRENT")
 
 
-def signed_dossier(record: Record, authority: LocalFileReviewerIdentityAuthority, now: datetime):
+def signed_dossier(record: Record, authority: LocalFileReviewerIdentityAuthority, now: datetime,
+                   previous_event=None):
     verified_quote(record)
     p = record.profile
     signals = classify_high_risk(source_text=record.quote, normalized_text=p.claim)
@@ -212,7 +213,7 @@ def signed_dossier(record: Record, authority: LocalFileReviewerIdentityAuthority
         credential_fingerprint=identity.credential_fingerprint,
         reviewed_at=record.reviewed_at, publication_safety=safety,
         high_risk=HighRiskDecision("STANDARD_REVIEW", (), signals, None),
-        high_risk_input_binding_sha256=digest(record.version),
+        high_risk_input_binding_sha256=digest(record.version), previous_event=previous_event,
         reason_codes=("OFFICIAL_WRITTEN_OPINION", "ART85_ESSENTIALITY", "EXACT_SOURCE_SPAN"),
     )
     require(datetime.fromisoformat(record.reviewed_at) <= now, "FUTURE_REVIEW")
@@ -260,7 +261,8 @@ def _rights(database_url, now, *, prepare=False):
     current = store.read_current(SUBJECT)
     if prepare and (current is None or (current.rights_status == "CLEARED" and current.expires_at
             and datetime.fromisoformat(current.expires_at) <= now)):
-        # Renew only an expired clearance; a revocation, dispute or unknown record stays closed.
+        # Create the first clearance or renew an expired CLEARED one, only from the manual
+        # prepare command; a revocation, dispute or unknown record stays closed.
         current = store.record_rights(
             subject=SUBJECT, policy_version=POLICY, rights_status="CLEARED",
             rights_receipt_ref=f"CC-BY-4.0:{LICENSE_SHA}:{SENATE.quote_sha256}", permitted_uses=USES,
@@ -326,19 +328,28 @@ def _pinned_senate_dossier(database_url: str | None, authority_root: Path | None
         require(all(row.get(k) == v for k, v in expected.items()) and not row.get("verdict")
                 and str(row.get("source_published_at", ""))[:10] == SENATE.date, "DAILY_RECORD_MISMATCH")
         record = Record(SENATE, text, quote, rights.id, rights.reviewed_at)
-        challenge = PublicStatementChallengeStore(store=store)
-        require(challenge.current_hold(SENATE.statement_id, record.version) is False, "CHALLENGE_HOLD")
-        _privacy_review(database_url, record)
         authority = LocalFileReviewerIdentityAuthority(authority_root)
-        dossier, event, receipt = signed_dossier(record, authority, now)
         ledger = PublicationReviewPersistenceStore(database_url)
-        current = ledger.replay_attested_chain(SENATE.statement_id, authority=authority)
-        if not current.events and not current.blockers:
+        chain = ledger.replay_attested_chain(SENATE.statement_id, authority=authority)
+        require(not chain.blockers, "REVIEW_CHAIN_BLOCKED")
+        # A renewed clearance is a new record version: chain its review after the earlier ones,
+        # and let a challenge on any earlier version keep holding the statement.
+        earlier = tuple(e for e in chain.events if e.record_version != record.version)
+        challenge = PublicStatementChallengeStore(store=store)
+        versions = {e.record_version for e in earlier} | {record.version}
+
+        def held():
+            return any(challenge.current_hold(SENATE.statement_id, v) is not False for v in versions)
+
+        require(not held(), "CHALLENGE_HOLD")
+        _privacy_review(database_url, record)
+        dossier, event, receipt = signed_dossier(record, authority, now,
+                                                 previous_event=earlier[-1] if earlier else None)
+        if chain.events == earlier:
             ledger.append_attested_event(event, authority_receipt_id=receipt, authority=authority)
-            current = ledger.replay_attested_chain(SENATE.statement_id, authority=authority)
-        require(current.authority_verified and current.events == (event,), "REVIEW_REPLAY_MISMATCH")
-        require(registry.read_current(SUBJECT) == rights
-                and challenge.current_hold(SENATE.statement_id, record.version) is False, "REVOKED")
+            chain = ledger.replay_attested_chain(SENATE.statement_id, authority=authority)
+        require(chain.authority_verified and chain.events == earlier + (event,), "REVIEW_REPLAY_MISMATCH")
+        require(registry.read_current(SUBJECT) == rights and not held(), "REVOKED")
         return [dossier]
     except (OSError, RuntimeError, TypeError, ValueError) as error:
         # Do not log source material, credentials or command output from a failed read.

@@ -185,7 +185,11 @@ non è un'esenzione generale. `dp-auto` applica la policy privacy ai campi esatt
 pubblicati, registra le sue decisioni e la revisione firmata nei registri già
 esistenti. A ogni export rilegge fonte, diritti, privacy, contestazioni e ricevuta.
 Una variazione o un'assenza di prove tiene fuori la dichiarazione. I permessi
-del primo profilo scadono dopo 30 giorni e il timer non li rinnova in silenzio.
+del primo profilo scadono dopo 30 giorni e il timer non li rinnova in silenzio:
+si rinnovano solo rilanciando a mano il comando di preparazione qui sotto, che
+rinnova una licenza scaduta ma non una revocata o contestata. La revisione firmata
+della nuova versione si accoda alla precedente, e una contestazione aperta su una
+versione precedente continua a tenere fuori la dichiarazione.
 
 Sul MiniPC, dopo l'installazione e un backup verificato, preparare il profilo con
 `PYTHONPATH=poc python3 -m dichiarazioni_pubbliche.daily_auto_editor --database-url dichiarazioni_pubbliche --reviewer-authority-root "$HOME/.local/share/dichiarazioni-pubbliche/reviewer-authority"`.
