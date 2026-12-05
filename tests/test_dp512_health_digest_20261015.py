@@ -133,7 +133,7 @@ class HealthDigestPostgresTests(unittest.TestCase):
                 self.assertEqual(digest["billing_today"]["attempt_count"], 2)
                 self.assertEqual(digest["billing_today"]["provisional_estimated_usd"], 0.2)
 
-    def test_db_boundaries_handle_utc_rome_and_havana_midnight_fold(self):
+    def test_db_boundaries_handle_utc_rome_and_havana_2026_offset(self):
         cases = (
             ("UTC", "2026-11-01T04:30:00+00:00",
              "2026-11-01T00:00:00+00:00", "2026-11-02T00:00:00+00:00"),
@@ -142,9 +142,9 @@ class HealthDigestPostgresTests(unittest.TestCase):
             ("Europe/Rome", "2026-10-25T12:00:00+00:00",
              "2026-10-24T22:00:00+00:00", "2026-10-25T23:00:00+00:00"),
             ("America/Havana", "2026-11-01T04:30:00+00:00",
-             "2026-11-01T05:00:00+00:00", "2026-11-02T05:00:00+00:00"),
+             "2026-11-01T04:00:00+00:00", "2026-11-02T04:00:00+00:00"),
             ("America/Havana", "2026-11-01T05:30:00+00:00",
-             "2026-11-01T05:00:00+00:00", "2026-11-02T05:00:00+00:00"),
+             "2026-11-01T04:00:00+00:00", "2026-11-02T04:00:00+00:00"),
             ("America/Santiago", "2026-09-06T14:00:00+00:00",
              "2026-09-06T04:00:00+00:00", "2026-09-07T03:00:00+00:00"),
         )
@@ -189,7 +189,7 @@ class HealthDigestPostgresTests(unittest.TestCase):
     def test_midnight_dst_digest_uses_exact_pg_receipt_window(self):
         for zone, current, start, end in (
             ("America/Havana", "2026-11-01T05:30:00+00:00",
-             "2026-11-01T05:00:00+00:00", "2026-11-02T05:00:00+00:00"),
+             "2026-11-01T04:00:00+00:00", "2026-11-02T04:00:00+00:00"),
             ("America/Santiago", "2026-09-06T14:00:00+00:00",
              "2026-09-06T04:00:00+00:00", "2026-09-07T03:00:00+00:00"),
         ):

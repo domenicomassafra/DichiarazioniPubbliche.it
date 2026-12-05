@@ -94,7 +94,8 @@ def rights(**overrides):
         "reviewer_ref": "ai-review:test", "approved_at": "2026-10-23T10:30:00Z",
         "hosts": ["feeds.megaphone.fm", "www.youtube.com"],
         "scopes": ["FETCH", "STORE_METADATA"],
-        "constraints": {"expires_at": "2026-11-23T00:00:00Z"},
+        # Synthetic happy-path rights must remain valid beyond the test date.
+        "constraints": {"expires_at": "2099-12-31T23:59:59Z"},
     }
     decision.update(overrides)
     return decision

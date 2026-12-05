@@ -93,7 +93,8 @@ class PersistedDecisionPgTests(unittest.TestCase):
                 rights_status="CLEARED", rights_receipt_ref="fixture:reviewed",
                 permitted_uses=("RESEARCH_CAPTURE_PRIVATE", "OMNIROUTE_MODEL_EXTRACTION_PRIVATE"),
                 reviewed_at="2026-10-12T00:00:00Z",
-                expires_at="2026-11-23T00:00:00Z", reviewer_ref="fixture:reviewer",
+                # Synthetic fixture rights stay current; withdrawal tests revoke them explicitly.
+                expires_at="2099-12-31T23:59:59Z", reviewer_ref="fixture:reviewer",
             )
             cls.store = StudioCandidateDecisionStorePg(cls.pg.dsn)
             cls.store.initialize()

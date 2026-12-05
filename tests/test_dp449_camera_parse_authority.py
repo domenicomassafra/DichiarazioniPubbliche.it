@@ -22,7 +22,7 @@ from dichiarazioni_pubbliche.camera_parse_authority import CameraParseAuthority 
 from tests.test_dp236_source_use import reviewed  # noqa: E402
 
 
-NOW = datetime(2026, 10, 26, 18, tzinfo=timezone.utc)
+NOW = datetime.now(timezone.utc)
 SOURCES = (
     ("content:garlasco:camera:sed0607", CAMERA_SOURCES[0]["url"],
      "2ab7a0739d6ffc766b45526023ab4bd878c0e996fa90aa7d6dec6a3e0cc7de6f"),
@@ -84,9 +84,9 @@ class CameraRightsTests(unittest.TestCase):
             subject_fingerprint=rights_subject_fingerprint(self.subject),
             source_family=self.subject.source_family,
             locator_value=self.url, content_id=self.content_id,
-            reviewed_at="2026-10-25T00:00:00+00:00",
+            reviewed_at=(NOW - timedelta(days=1)).isoformat(),
             policy_version="dp426-camera-article5-private-text-20261025-v1",
-            expires_at="2026-11-24T00:00:00+00:00",
+            expires_at=(NOW + timedelta(days=30)).isoformat(),
         )
         self.runtime = FakeRuntime(self.record, self.content_id, self.sha)
         self.service = CameraParseAuthority(self.runtime, self.authority)
@@ -136,7 +136,7 @@ class CameraRightsTests(unittest.TestCase):
 
     def test_expiry_revocation_and_supersession_fail_closed(self):
         self._issue()
-        self.assertFalse(self._inspect(now=datetime(2026, 11, 25, tzinfo=timezone.utc))["permitted"])
+        self.assertFalse(self._inspect(now=NOW + timedelta(days=31))["permitted"])
         self.runtime.record = replace(self.record, version_state="SUPERSEDED")
         self.assertFalse(self._inspect()["permitted"])
         self.runtime.record = self.record
