@@ -395,6 +395,25 @@ class PrivacyDecisionPersistencePostgresTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "DP_AUTO_PRIVACY_NOT_CURRENT"):
                 editor._privacy_review(None, old)
 
+    def test_dp638_source_candidate_renewal_re_reviews_the_new_version(self):
+        from dataclasses import replace
+        from dichiarazioni_pubbliche import daily_source_editor as editor
+        from test_dp638_general_editor import candidate
+
+        old = candidate()
+        renewed = replace(old, rights_id="rights:renewed")
+        lineage = dict(subject_ref=old.person_id, record_ref=old.statement_id,
+                       field_name="normalized_claim")
+        with patch.object(editor, "PrivacyPublicationDecisionStore", return_value=self.migration_store):
+            editor._privacy(None, old, old.version)
+            first = self.migration_store._load_lineage(**lineage)[-1]
+            editor._privacy(None, renewed, renewed.version)
+            latest = self.migration_store._load_lineage(**lineage)[-1]
+            self.assertEqual(latest.supersedes_decision_id, first.decision_id)
+            self.assertEqual(latest.record_version, renewed.version)
+            editor._privacy(None, renewed, renewed.version)
+            self.assertEqual(self.migration_store._load_lineage(**lineage)[-1], latest)
+
     def test_policy_version_change_makes_prior_allow_stale(self):
         self.append("policy-stale")
 
