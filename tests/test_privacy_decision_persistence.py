@@ -398,7 +398,7 @@ class PrivacyDecisionPersistencePostgresTests(unittest.TestCase):
     def test_dp638_source_candidate_renewal_re_reviews_the_new_version(self):
         from dataclasses import replace
         from dichiarazioni_pubbliche import daily_source_editor as editor
-        from test_dp638_general_editor import candidate
+        from tests.test_dp638_general_editor import candidate
 
         old = candidate()
         renewed = replace(old, rights_id="rights:renewed")
