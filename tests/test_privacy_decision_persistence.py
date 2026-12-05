@@ -377,6 +377,24 @@ class PrivacyDecisionPersistencePostgresTests(unittest.TestCase):
                 decision_id=first.decision_id,
             )
 
+    def test_dp638_rights_renewal_re_reviews_the_new_version(self):
+        from datetime import datetime, timezone
+        from dichiarazioni_pubbliche import daily_auto_editor as editor
+
+        def record(rights_id):
+            return editor.Record(editor.SENATE, "Testo ufficiale.", "Testo.", rights_id,
+                                 datetime(2026, 12, 4, tzinfo=timezone.utc).isoformat())
+
+        old, renewed = record("rights:old"), record("rights:renewed")
+        with patch.object(editor, "PrivacyPublicationDecisionStore", return_value=self.migration_store):
+            editor._privacy_review(None, old, prepare=True)
+            with self.assertRaisesRegex(ValueError, "DP_AUTO_PRIVACY_NOT_CURRENT"):
+                editor._privacy_review(None, renewed)
+            editor._privacy_review(None, renewed, prepare=True)
+            editor._privacy_review(None, renewed)
+            with self.assertRaisesRegex(ValueError, "DP_AUTO_PRIVACY_NOT_CURRENT"):
+                editor._privacy_review(None, old)
+
     def test_policy_version_change_makes_prior_allow_stale(self):
         self.append("policy-stale")
 

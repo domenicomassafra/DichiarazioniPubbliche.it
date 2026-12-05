@@ -9,6 +9,7 @@ from dichiarazioni_pubbliche.public_schema import validate_dossier
 from dichiarazioni_pubbliche.reviewer_identity_authority import (
     LocalFileReviewerIdentityAuthority, provision_reviewer_credential,
 )
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
@@ -27,6 +28,7 @@ class DailyAutoEditorTests(unittest.TestCase):
         provision_reviewer_credential(directory.name, credential_id='dp-auto',
                                       actor_ref='dp-auto', key_version='v1')
         self.authority = LocalFileReviewerIdentityAuthority(directory.name)
+        self.authority_root = Path(directory.name)
         self.now = datetime(2026, 12, 4, 12, tzinfo=timezone.utc)
 
     def test_exact_low_risk_quote_has_a_valid_dossier_and_authenticated_receipt(self):
@@ -64,3 +66,126 @@ class DailyAutoEditorTests(unittest.TestCase):
         self.authority.revoke('dp-auto')
         with self.assertRaisesRegex(ValueError, 'REVIEWER_CREDENTIAL_REVOKED'):
             signed_dossier(self.row, self.authority, self.now)
+
+
+    def test_missing_reviewer_credential_fails_instead_of_emptying_the_projection(self):
+        from dichiarazioni_pubbliche.daily_source_editor import project_candidates
+        with TemporaryDirectory() as empty:
+            for root in (None, Path(empty)):
+                with self.assertRaisesRegex(ValueError, 'DP_AUTO_REVIEWER_CREDENTIAL_MISSING'):
+                    project_candidates(None, root)
+
+    def test_expired_clearance_is_renewed_under_the_same_policy(self):
+        from datetime import timedelta
+        from types import SimpleNamespace
+        from unittest import mock
+        from dichiarazioni_pubbliche import daily_auto_editor as editor
+        expired = SimpleNamespace(id='old', rights_status='CLEARED', policy_version=editor.POLICY,
+                                  expires_at=(self.now - timedelta(days=1)).isoformat())
+        renewed = []
+
+        class Store:
+            def __init__(self, url):
+                pass
+
+            def read_current(self, subject):
+                return expired
+
+            def record_rights(self, **fields):
+                renewed.append(fields)
+                return SimpleNamespace(
+                    id='new', rights_status='CLEARED', policy_version=fields['policy_version'],
+                    reviewer_ref=fields['reviewer_ref'], rights_receipt_ref=fields['rights_receipt_ref'],
+                    reviewed_at=fields['reviewed_at'], expires_at=fields['expires_at'],
+                    permitted_uses=fields['permitted_uses'])
+
+        with mock.patch.object(editor, 'PrivateRightsRegistryStore', Store):
+            _, current = editor._rights('postgresql://unused', self.now, prepare=True)
+        self.assertEqual(len(renewed), 1)
+        self.assertEqual(renewed[0]['supersedes_record_id'], 'old')
+        self.assertEqual(current.id, 'new')
+
+    def test_revoked_disputed_or_unexpired_rights_are_not_renewed(self):
+        from datetime import timedelta
+        from types import SimpleNamespace
+        from unittest import mock
+        from dichiarazioni_pubbliche import daily_auto_editor as editor
+        later = (self.now + timedelta(days=1)).isoformat()
+        earlier = (self.now - timedelta(days=1)).isoformat()
+        for status, expires in (('REVOKED', earlier), ('DISPUTED', earlier), ('CLEARED', later)):
+            record = SimpleNamespace(id='old', rights_status=status, policy_version=editor.POLICY,
+                                     reviewer_ref='other', rights_receipt_ref='', reviewed_at=earlier,
+                                     expires_at=expires, permitted_uses=())
+            store = mock.Mock(**{'read_current.return_value': record})
+            with self.subTest(status=status), \
+                    mock.patch.object(editor, 'PrivateRightsRegistryStore', return_value=store):
+                with self.assertRaisesRegex(ValueError, 'RIGHTS_NOT_CURRENT'):
+                    editor._rights('postgresql://unused', self.now, prepare=True)
+                store.record_rights.assert_not_called()
+
+    def _pinned(self, earlier_events, holds=()):
+        from types import SimpleNamespace
+        from unittest import mock
+        from dichiarazioni_pubbliche import daily_auto_editor as editor
+        rights = SimpleNamespace(id='rights:renewed', reviewed_at=self.row.reviewed_at)
+        cap = SimpleNamespace(id='capture', text_sha256='sha')
+        chain = {'events': tuple(earlier_events)}
+        appended = []
+
+        class Ledger:
+            def __init__(self, url):
+                pass
+
+            def replay_attested_chain(self, record_id, authority):
+                return SimpleNamespace(events=chain['events'], blockers=(), authority_verified=True)
+
+            def append_attested_event(self, event, **kwargs):
+                appended.append(event)
+                chain['events'] += (event,)
+
+        challenge = mock.Mock()
+        challenge.current_hold.side_effect = lambda statement, version: version in holds
+        registry = mock.Mock(**{'read_current.return_value': rights})
+        with mock.patch.object(editor, 'SENATE', self.profile):
+            row = editor._row(cap, self.row.quote)
+            daily = mock.Mock(**{'read_statement.return_value': row,
+                                 'read_capture_metadata.return_value': {'text_sha256': 'sha'}})
+            with mock.patch.multiple(
+                editor, DailyStore=mock.Mock(return_value=daily),
+                _rights=mock.Mock(return_value=(registry, rights)),
+                read_official_speech=mock.Mock(return_value=self.text),
+                _capture=mock.Mock(return_value=cap), _privacy_review=mock.Mock(),
+                PublicStatementChallengeStore=mock.Mock(return_value=challenge),
+                PublicationReviewPersistenceStore=Ledger,
+            ):
+                dossiers = editor._pinned_senate_dossier(None, self.authority_root)
+        return dossiers, appended
+
+    def test_renewed_rights_chain_a_new_review_after_the_earlier_one(self):
+        old = signed_dossier(self.row, self.authority, self.now)[1]
+        dossiers, appended = self._pinned([old])
+        self.assertEqual(len(dossiers), 1)
+        self.assertEqual(len(appended), 1)
+        self.assertEqual(appended[0].previous_event_id, old.event_id)
+        self.assertEqual(appended[0].sequence, old.sequence + 1)
+
+    def test_challenge_on_an_earlier_version_still_holds_after_renewal(self):
+        old = signed_dossier(self.row, self.authority, self.now)[1]
+        dossiers, appended = self._pinned([old], holds={old.record_version})
+        self.assertEqual(dossiers, [])
+        self.assertEqual(appended, [])
+
+    def test_export_does_not_write_the_bundle_when_the_daily_projection_fails(self):
+        import sys
+        from unittest import mock
+        from dichiarazioni_pubbliche import daily_publication as publication
+        write = mock.Mock()
+        with mock.patch.multiple(
+            publication, ProductionPublicProjectionStore=mock.Mock(),
+            build_public_projection=mock.Mock(return_value={'dossiers': []}),
+            project_daily_dossiers=mock.Mock(side_effect=RuntimeError('DP_AUTO_REVIEWER_CREDENTIAL_MISSING')),
+            write_public_bundle=write,
+        ), mock.patch.object(sys, 'argv', ['daily_publication', '--output', 'unused']):
+            with self.assertRaisesRegex(RuntimeError, 'DP_AUTO_REVIEWER_CREDENTIAL_MISSING'):
+                publication.main()
+        write.assert_not_called()
