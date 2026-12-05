@@ -9,6 +9,7 @@ from dichiarazioni_pubbliche.public_schema import validate_dossier
 from dichiarazioni_pubbliche.reviewer_identity_authority import (
     LocalFileReviewerIdentityAuthority, provision_reviewer_credential,
 )
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
@@ -27,7 +28,6 @@ class DailyAutoEditorTests(unittest.TestCase):
         provision_reviewer_credential(directory.name, credential_id='dp-auto',
                                       actor_ref='dp-auto', key_version='v1')
         self.authority = LocalFileReviewerIdentityAuthority(directory.name)
-        from pathlib import Path
         self.authority_root = Path(directory.name)
         self.now = datetime(2026, 12, 4, 12, tzinfo=timezone.utc)
 
@@ -69,7 +69,6 @@ class DailyAutoEditorTests(unittest.TestCase):
 
 
     def test_missing_reviewer_credential_fails_instead_of_emptying_the_projection(self):
-        from pathlib import Path
         from dichiarazioni_pubbliche.daily_source_editor import project_candidates
         with TemporaryDirectory() as empty:
             for root in (None, Path(empty)):

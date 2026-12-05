@@ -180,9 +180,14 @@ def _privacy_review(database_url: str | None, record: Record, *, prepare=False) 
         binding = dict(subject_ref=f"person:senato:{record.profile.did}",
                        record_ref=record.profile.statement_id, inputs=inputs)
         replay = store.replay_current(**binding, current_record_version=record.version)
-        if prepare and replay.blockers == ("PRIVACY_DECISION_MISSING",):
+        stale = ("PRIVACY_DECISION_RECORD_VERSION_STALE",)
+        if prepare and replay.blockers in (("PRIVACY_DECISION_MISSING",), stale):
+            # A rights renewal makes a new record version: re-review it superseding the last decision.
+            previous = store._load_lineage(subject_ref=binding["subject_ref"], record_ref=binding["record_ref"],
+                                           field_name=inputs.field_name)[-1].decision_id if replay.blockers == stale else None
             store.append_review(**binding, record_version=record.version, reviewer_ref=ACTOR,
-                                audit_ref="IT_JOURNALISTIC_ESSENTIALITY_ART85", reviewed_at=record.reviewed_at)
+                                audit_ref="IT_JOURNALISTIC_ESSENTIALITY_ART85", reviewed_at=record.reviewed_at,
+                                supersedes_decision_id=previous)
             replay = store.replay_current(**binding, current_record_version=record.version)
         require(replay.allowed, "PRIVACY_NOT_CURRENT")
 
