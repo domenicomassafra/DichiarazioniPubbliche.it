@@ -64,3 +64,42 @@ class DailyAutoEditorTests(unittest.TestCase):
         self.authority.revoke('dp-auto')
         with self.assertRaisesRegex(ValueError, 'REVIEWER_CREDENTIAL_REVOKED'):
             signed_dossier(self.row, self.authority, self.now)
+
+
+    def test_missing_reviewer_credential_fails_instead_of_emptying_the_projection(self):
+        from pathlib import Path
+        from dichiarazioni_pubbliche.daily_source_editor import project_candidates
+        with TemporaryDirectory() as empty:
+            for root in (None, Path(empty)):
+                with self.assertRaisesRegex(RuntimeError, 'DP_AUTO_REVIEWER_CREDENTIAL_MISSING'):
+                    project_candidates(None, root)
+
+    def test_expired_clearance_is_renewed_under_the_same_policy(self):
+        from datetime import timedelta
+        from types import SimpleNamespace
+        from unittest import mock
+        from dichiarazioni_pubbliche import daily_auto_editor as editor
+        expired = SimpleNamespace(id='old', rights_status='CLEARED', policy_version=editor.POLICY,
+                                  expires_at=(self.now - timedelta(days=1)).isoformat())
+        renewed = []
+
+        class Store:
+            def __init__(self, url):
+                pass
+
+            def read_current(self, subject):
+                return expired
+
+            def record_rights(self, **fields):
+                renewed.append(fields)
+                return SimpleNamespace(
+                    id='new', rights_status='CLEARED', policy_version=fields['policy_version'],
+                    reviewer_ref=fields['reviewer_ref'], rights_receipt_ref=fields['rights_receipt_ref'],
+                    reviewed_at=fields['reviewed_at'], expires_at=fields['expires_at'],
+                    permitted_uses=fields['permitted_uses'])
+
+        with mock.patch.object(editor, 'PrivateRightsRegistryStore', Store):
+            _, current = editor._rights('postgresql://unused', self.now, prepare=True)
+        self.assertEqual(len(renewed), 1)
+        self.assertEqual(renewed[0]['supersedes_record_id'], 'old')
+        self.assertEqual(current.id, 'new')

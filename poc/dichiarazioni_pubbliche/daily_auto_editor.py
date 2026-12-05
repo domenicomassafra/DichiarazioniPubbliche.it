@@ -259,7 +259,7 @@ def _rights(database_url, now, *, prepare=False):
     store = PrivateRightsRegistryStore(database_url)
     current = store.read_current(SUBJECT)
     if prepare and (current is None or (current.rights_status == "CLEARED" and current.expires_at
-            and datetime.fromisoformat(current.expires_at) <= now and current.policy_version != POLICY)):
+            and datetime.fromisoformat(current.expires_at) <= now)):
         # Renew only an expired clearance; a revocation, dispute or unknown record stays closed.
         current = store.record_rights(
             subject=SUBJECT, policy_version=POLICY, rights_status="CLEARED",

@@ -192,7 +192,8 @@ def project_candidates(
 ) -> list[dict]:
     """Return one dossier per eligible row; a refused row stays private."""
     if authority_root is None or not (authority_root / "credentials" / f"{ACTOR}.json").is_file():
-        return []
+        # Fail the export: an empty list would replace the last good projection.
+        raise RuntimeError("DP_AUTO_REVIEWER_CREDENTIAL_MISSING")
     store = DailyStore(database_url)
     since = (datetime.now(timezone.utc) - timedelta(days=days)).date().isoformat()
     authority = LocalFileReviewerIdentityAuthority(authority_root)
