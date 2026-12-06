@@ -1,9 +1,4 @@
-"""DP-638: independently replayable editorial authority for a scoped public record.
-
-The automated pilot accepts only individually pinned, low-risk, written opinions
-of public officeholders. It never trusts a bare daily/legacy status or acts as a
-model-execution witness for the legacy/v3 review lanes.
-"""
+"""DP-638 pinned Senate review and daily projection."""
 from __future__ import annotations
 
 import argparse
@@ -98,14 +93,12 @@ class Record:
 def official_person_verified(
     card_title: str | None, *, surname: str, display_name: str,
 ) -> bool:
-    """The profile card, or the sitting's own official person record, names the person."""
     if card_title is not None:
         return surname.casefold() in card_title.casefold()
     return bool(display_name.strip()) and display_name.strip().casefold() == surname.casefold()
 
 
 def _captured_body(database_url: str | None) -> bytes | None:
-    """The already reviewed bytes, so a source outage cannot empty the site."""
     if database_url is None:
         return None
     stored = CapturePipelineStore(database_url).find_capture(CONTENT_ID, CAPTURE_SHA) or {}
@@ -130,8 +123,7 @@ def read_official_speech(*, database_url: str | None = None) -> str:
     try:
         card_title: str | None = crosscheck(SENATE.did, SENATE.speaker.split()[-1])["title"]
     except ValueError as error:
-        # senato.it refuses automated reads; the sitting record still binds the
-        # person by official URI and by the surname recorded in the source.
+        # The official sitting binds the speaker when senato.it blocks automation.
         require("DP468_PROFILE_HTTP_UNVERIFIED" in str(error), "PUBLIC_PERSON_NOT_FOUND")
         card_title = None
     sitting = import_senato_akoma_stenographic(
@@ -182,7 +174,7 @@ def _privacy_review(database_url: str | None, record: Record, *, prepare=False) 
         replay = store.replay_current(**binding, current_record_version=record.version)
         stale = ("PRIVACY_DECISION_RECORD_VERSION_STALE",)
         if prepare and replay.blockers in (("PRIVACY_DECISION_MISSING",), stale):
-            # A rights renewal makes a new record version: re-review it superseding the last decision.
+            # Renew the new version, superseding the prior decision.
             previous = store._load_lineage(subject_ref=binding["subject_ref"], record_ref=binding["record_ref"],
                                            field_name=inputs.field_name)[-1].decision_id if replay.blockers == stale else None
             store.append_review(**binding, record_version=record.version, reviewer_ref=ACTOR,
@@ -266,8 +258,7 @@ def _rights(database_url, now, *, prepare=False):
     current = store.read_current(SUBJECT)
     if prepare and (current is None or (current.rights_status == "CLEARED" and current.expires_at
             and datetime.fromisoformat(current.expires_at) <= now)):
-        # Create the first clearance or renew an expired CLEARED one, only from the manual
-        # prepare command; a revocation, dispute or unknown record stays closed.
+        # Only prepare creates or renews clearance; disputes stay closed.
         current = store.record_rights(
             subject=SUBJECT, policy_version=POLICY, rights_status="CLEARED",
             rights_receipt_ref=f"CC-BY-4.0:{LICENSE_SHA}:{SENATE.quote_sha256}", permitted_uses=USES,
@@ -315,7 +306,7 @@ def prepare(database_url: str | None, authority_root: Path) -> None:
 
 def _pinned_senate_dossier(database_url: str | None, authority_root: Path | None) -> list[dict]:
     if authority_root is None or not (authority_root / "credentials" / f"{ACTOR}.json").is_file():
-        return []
+        raise ValueError("DP_AUTO_REVIEWER_CREDENTIAL_MISSING")
     store = DailyStore(database_url)
     row = store.read_statement(SENATE.statement_id)
     if not row:
@@ -328,7 +319,7 @@ def _pinned_senate_dossier(database_url: str | None, authority_root: Path | None
         recorded = store.read_capture_metadata(cap.id)
         require(recorded.get("text_sha256") == cap.text_sha256, "DAILY_CAPTURE_MISMATCH")
         quote = text[SENATE.offset:SENATE.offset + SENATE.quote_length]
-        # PostgreSQL renders timestamps in the host's zone, not as the input ISO literal.
+        # PostgreSQL may normalize timestamps to host timezone.
         expected = {k: v for k, v in _row(cap, quote).items() if k != "source_published_at"}
         require(all(row.get(k) == v for k, v in expected.items()) and not row.get("verdict")
                 and str(row.get("source_published_at", ""))[:10] == SENATE.date, "DAILY_RECORD_MISMATCH")
@@ -337,8 +328,7 @@ def _pinned_senate_dossier(database_url: str | None, authority_root: Path | None
         ledger = PublicationReviewPersistenceStore(database_url)
         chain = ledger.replay_attested_chain(SENATE.statement_id, authority=authority)
         require(not chain.blockers, "REVIEW_CHAIN_BLOCKED")
-        # A renewed clearance is a new record version: chain its review after the earlier ones,
-        # and let a challenge on any earlier version keep holding the statement.
+        # Chain renewals after prior events; earlier-version challenges still hold.
         earlier = tuple(e for e in chain.events if e.record_version != record.version)
         challenge = PublicStatementChallengeStore(store=store)
         versions = {e.record_version for e in earlier} | {record.version}
@@ -357,15 +347,21 @@ def _pinned_senate_dossier(database_url: str | None, authority_root: Path | None
         require(registry.read_current(SUBJECT) == rights and not held(), "REVOKED")
         return [dossier]
     except (OSError, RuntimeError, TypeError, ValueError) as error:
-        # Do not log source material, credentials or command output from a failed read.
+        # Keep source material and credentials out of errors.
         import sys
         reason = str(error)
-        print(reason if reason.startswith("DP_AUTO_") else type(error).__name__, file=sys.stderr)
-        return []
+        if reason in {
+            "DP_AUTO_RIGHTS_NOT_CURRENT", "DP_AUTO_CHALLENGE_HOLD",
+            "DP_AUTO_PRIVACY_NOT_CURRENT", "DP_AUTO_PRIVACY_HOLD",
+            "DP_AUTO_RISK_HOLD", "DP_AUTO_SAFETY_HOLD",
+        }:
+            print(reason, file=sys.stderr)
+            return []
+        reason = reason if reason.startswith("DP_AUTO_") else type(error).__name__
+        raise RuntimeError(f"DP_AUTO_SENATE_DOSSIER_FAILED: {reason}") from None
 
 
 def project_daily_dossiers(database_url: str | None, authority_root: Path | None) -> list[dict]:
-    """Pinned Senate pilot plus every candidate that passes the same checks."""
     from .daily_source_editor import project_candidates
 
     return _pinned_senate_dossier(database_url, authority_root) + project_candidates(
