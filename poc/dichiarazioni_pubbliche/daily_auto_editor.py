@@ -1,4 +1,4 @@
-"""DP-638 pinned Senate review and daily projection."""
+"""DP-638 daily editor."""
 from __future__ import annotations
 
 import argparse
@@ -172,11 +172,15 @@ def _privacy_review(database_url: str | None, record: Record, *, prepare=False) 
         binding = dict(subject_ref=f"person:senato:{record.profile.did}",
                        record_ref=record.profile.statement_id, inputs=inputs)
         replay = store.replay_current(**binding, current_record_version=record.version)
-        stale = ("PRIVACY_DECISION_RECORD_VERSION_STALE",)
-        if prepare and replay.blockers in (("PRIVACY_DECISION_MISSING",), stale):
-            # Renew the new version, superseding the prior decision.
-            previous = store._load_lineage(subject_ref=binding["subject_ref"], record_ref=binding["record_ref"],
-                                           field_name=inputs.field_name)[-1].decision_id if replay.blockers == stale else None
+        stale = ("PRIVACY_DECISION_RECORD_VERSION_STALE", "PRIVACY_DECISION_POLICY_VERSION_STALE")
+        if replay.blockers == (stale[1],) or (
+            prepare and replay.blockers in (("PRIVACY_DECISION_MISSING",), (stale[0],))
+        ):
+            # Re-review policy changes on export.
+            previous = store._load_lineage(
+                subject_ref=binding["subject_ref"], record_ref=binding["record_ref"],
+                field_name=inputs.field_name,
+            )[-1].decision_id if replay.blockers[0] in stale else None
             store.append_review(**binding, record_version=record.version, reviewer_ref=ACTOR,
                                 audit_ref="IT_JOURNALISTIC_ESSENTIALITY_ART85", reviewed_at=record.reviewed_at,
                                 supersedes_decision_id=previous)

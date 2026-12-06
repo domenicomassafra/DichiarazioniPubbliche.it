@@ -230,3 +230,70 @@ class DailyAutoEditorTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'DP_AUTO_REVIEWER_CREDENTIAL_MISSING'):
                 publication.main()
         write.assert_not_called()
+
+
+class DailyPrivacyPolicyRenewalTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from tests.test_privacy_decision_persistence import PrivacyDecisionPersistencePostgresTests
+
+        cls.postgres_fixture = PrivacyDecisionPersistencePostgresTests
+        cls.postgres_fixture.setUpClass()
+        cls.store = cls.postgres_fixture.migration_store
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.postgres_fixture.tearDownClass()
+
+    def test_pinned_senate_re_reviews_policy_change_during_export(self):
+        from unittest.mock import patch
+        import dichiarazioni_pubbliche.privacy_decision_persistence as privacy_persistence
+        from dichiarazioni_pubbliche import daily_auto_editor as editor
+
+        profile = replace(SENATE, did=674, statement_id="statement:dp674:policy-version")
+        record = Record(
+            profile, "Testo ufficiale.", "Testo.", "rights:current",
+            datetime(2026, 12, 4, tzinfo=timezone.utc).isoformat(),
+        )
+        lineage = dict(
+            subject_ref="person:senato:674", record_ref=profile.statement_id,
+            field_name="speaker_name",
+        )
+        with patch.object(editor, "PrivacyPublicationDecisionStore", return_value=self.store):
+            editor._privacy_review(None, record, prepare=True)
+            first = self.store._load_lineage(**lineage)[-1]
+            with patch.object(
+                privacy_persistence, "PRIVACY_POLICY_VERSION", "privacy-minimization-v2-test"
+            ):
+                editor._privacy_review(None, record)
+                latest = self.store._load_lineage(**lineage)[-1]
+                self.assertEqual(latest.supersedes_decision_id, first.decision_id)
+                self.assertEqual(latest.privacy_policy_version, "privacy-minimization-v2-test")
+                editor._privacy_review(None, record)
+                self.assertEqual(self.store._load_lineage(**lineage)[-1], latest)
+
+    def test_source_candidate_re_reviews_policy_change_during_export(self):
+        from unittest.mock import patch
+        import dichiarazioni_pubbliche.privacy_decision_persistence as privacy_persistence
+        from dichiarazioni_pubbliche import daily_source_editor as editor
+        from tests.test_dp638_general_editor import candidate
+
+        record = replace(
+            candidate(), statement_id="statement:dp674:source-policy", speaker_name="Persona DP674"
+        )
+        lineage = dict(
+            subject_ref=record.person_id, record_ref=record.statement_id,
+            field_name="normalized_claim",
+        )
+        with patch.object(editor, "PrivacyPublicationDecisionStore", return_value=self.store):
+            editor._privacy(None, record, record.version)
+            first = self.store._load_lineage(**lineage)[-1]
+            with patch.object(
+                privacy_persistence, "PRIVACY_POLICY_VERSION", "privacy-minimization-v2-test"
+            ):
+                editor._privacy(None, record, record.version)
+                latest = self.store._load_lineage(**lineage)[-1]
+                self.assertEqual(latest.supersedes_decision_id, first.decision_id)
+                self.assertEqual(latest.privacy_policy_version, "privacy-minimization-v2-test")
+                editor._privacy(None, record, record.version)
+                self.assertEqual(self.store._load_lineage(**lineage)[-1], latest)

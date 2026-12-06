@@ -80,16 +80,22 @@ def _privacy(database_url: str, candidate: Candidate, version: str) -> None:
             subject_ref=candidate.person_id, record_ref=candidate.statement_id, inputs=inputs,
         )
         replay = store.replay_current(**binding, current_record_version=version)
-        stale = ("PRIVACY_DECISION_RECORD_VERSION_STALE",)
-        if replay.blockers in (("PRIVACY_DECISION_MISSING",), stale):
-            # A rights renewal makes a new version: re-review it superseding the last decision.
+        record_stale = ("PRIVACY_DECISION_RECORD_VERSION_STALE",)
+        policy_stale = ("PRIVACY_DECISION_POLICY_VERSION_STALE",)
+        if replay.blockers == ("PRIVACY_DECISION_MISSING",) or replay.blockers in (
+            record_stale, policy_stale,
+        ):
+            # A record or policy version change gets a new decision in the same lineage.
             lineage = store._load_lineage(subject_ref=candidate.person_id,
                                           record_ref=candidate.statement_id, field_name=inputs.field_name)
             store.append_review(
                 **binding, record_version=version, reviewer_ref=ACTOR,
                 audit_ref="IT_JOURNALISTIC_ESSENTIALITY_ART85",
                 reviewed_at=candidate.reviewed_at,
-                supersedes_decision_id=lineage[-1].decision_id if replay.blockers == stale else None,
+                supersedes_decision_id=(
+                    lineage[-1].decision_id
+                    if replay.blockers in (record_stale, policy_stale) else None
+                ),
             )
             replay = store.replay_current(**binding, current_record_version=version)
         require(replay.allowed, "PRIVACY_NOT_CURRENT")
