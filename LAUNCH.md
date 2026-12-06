@@ -45,7 +45,7 @@ fixture/demo, fonti dai diritti ignoti o affermazioni inventate.
 
 Il pilota **Garlasco** è una verifica sperimentale privata e non è la
 linea editoriale né il tema del sito. Il requisito di 100 elementi, il
-benchmark Garlasco, le integrazioni OmniRoute/Groq, l'intera Studio privata,
+benchmark Garlasco, le integrazioni legacy del gateway di modelli e del provider ASR remoto, l'intera Studio privata,
 i clienti SDK/MCP, il sistema di triage, le funzioni di intake/account, la
 pubblicazione di dossier e la stable-v1 release **non sono dipendenze** di
 questo sito informativo con zero record approvati.

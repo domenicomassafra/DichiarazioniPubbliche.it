@@ -309,8 +309,8 @@ pre-rename rollback material is still the exact blocker rather than a stale tick
 - `cdf4e061020dc48ab73e4c579c8d038fcd1c49ba`, the first canonical GitHub/source baseline,
   is a root commit with no parent. Current `git fsck --no-reflogs --unreachable` exposes only
   an unrelated 2026-10-05 DP-423 commit, not a controlled pre-rename source snapshot;
-- the retained `~/.local/share/dichiarazioni-pubbliche/public/v1.rollback-20261006T142259Z`
-  bundle is itself post-rebrand (`dichiarazioni-pubbliche-public-v2`) and therefore cannot prove
+- the MiniPC bundle `~/.local/share/dichiarazioni-pubbliche/public/v1.rollback-20261006T142259Z`
+  bundle is post-rebrand (`dichiarazioni-pubbliche-public-v2`) and therefore cannot prove
   old-identifier compatibility or the 2026-10-03 rename rollback.
 
 Current recovery authority is healthy but proves only the **canonical** identity. Backup set

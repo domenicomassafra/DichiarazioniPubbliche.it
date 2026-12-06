@@ -4,6 +4,11 @@ Status: DONE
 Milestone: M4 — Public product, API, and hosting
 Depends on: DP-116, DP-414
 
+**Current provider note (4 December 2026):** The secret names listed in this ticket
+include legacy OmniRoute/Groq credentials to ensure they never enter the Studio UI.
+OmniRoute is retired and Groq is excluded; current claim extraction uses CLIProxyAPI
+under DP-638 and internal transcription uses local Whisper MLX on the Studio.
+
 ## Problem
 
 Operators need to search before recollecting or rechecking, but existing public Explore/search is intentionally sanitized and too narrow for private corpus work.

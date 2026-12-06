@@ -7,9 +7,11 @@ foundations for Dichiarazioni Pubbliche.
 
 - **Astro 7**, static output by default;
 - React is used only for bounded interactive islands (Explore filtering, Content
-  selection, and currently-unrouted Studio prototype components);
+  selection, and the development/fixture-only Studio preview);
 - fonts are self-hosted from npm packages;
-- the public frontend consumes only the fail-closed `dichiarazioni-pubbliche-public-v2` projection;
+- the public frontend consumes the fail-closed `dichiarazioni-pubbliche-public-v2`
+  projection and may consume a separately pinned, independently authorized Person v3
+  release bundle;
 - there are no LLM calls, provider calls, database credentials, or operational-table reads
   in the public request path.
 
@@ -20,7 +22,7 @@ projection and can be served from a static host/CDN.
 
 ```bash
 cd web
-npm install
+npm ci
 npm run check
 npm run dev
 ```
@@ -74,28 +76,33 @@ from silently accepting a different read-model contract.
 
 ## Current implementation routes
 
-These are the routes implemented by the current frontend baseline. They intentionally
-remain listed here until DP-422 performs the canonical v3 route migration; they are not
-the product-architecture authority.
+Canonical route families:
 
 - `/` — Home;
 - `/esplora/` — public search/filter interface;
-- `/fact-check/<finding>/` — one published finding version;
-- `/record/<person>/` — person record using the shared Record grammar;
-- `/contenuti/intervista-servizi-pubblici/` — ContentAudit UX fixture while the public
-  schema is still being expanded;
-- `/metodo/` — methodology document surface;
+- `/dichiarazioni/{slug}/` — Statement;
+- `/persone/{slug}/` — Person;
+- `/temi/{slug}/` — Topic;
+- `/contenuti/{slug}/` — Content;
+- `/tracce/{id}/` — Trace;
+- `/metodo/`, `/correzioni/`, `/dati/`, `/progetto/`, `/privacy/`, `/segnalazioni/`
+  — utility pages.
 
-The canonical target route families are `/dichiarazioni/{slug}/`, `/persone/{slug}/`,
-`/temi/{slug}/`, `/contenuti/{slug}/` and `/tracce/{id}/`, plus Home, Explore and Method.
-See `docs/35-public-product-architecture-v3.md` for redirect policy and supporting trust
-pages.
+The canonical route families are implemented in the current frontend. DP-422 remains
+IN PROGRESS for final route-set and redirect acceptance; these compatibility routes
+remain available for older inbound links while its remaining acceptance criteria are open:
 
-The ContentAudit fixture data are intentionally isolated from the public projection and
-are visibly demo-only until their stable contract exists. Studio components/fixtures in
-`src/components/StudioWorkspaceClient.tsx`, `src/data/studio.ts`, and
-`prototypes/verify-studio/` are design/prototype evidence only: there are currently no
-live `/studio/*` routes under `src/pages`.
+- `/fact-check/{slug}/` — legacy Statement path; canonical path is `/dichiarazioni/{slug}/`;
+- `/record/{slug}/` and `/record/person/{id}/` — legacy Person paths; canonical path is `/persone/{slug}/`;
+- `/contents/{id}/` — legacy Content path; canonical path is `/contenuti/{slug}/`;
+- `/compare/{id}/` — legacy Trace path; canonical path is `/tracce/{id}/`.
+
+The ContentAudit fixture in `src/data/content-audit.ts` is demo-only and no page route
+serves it; the public `/contenuti/{slug}/` route renders only approved projection data.
+The Studio route source exists for development and explicit fixture-only builds.
+`src/pages/studio/[workspace]/index.astro` emits no public pages unless
+`DICHIARAZIONI_PUBBLICHE_STUDIO_FIXTURE_ONLY=1` is set; never enable that flag in
+production.
 
 ## Design authority
 

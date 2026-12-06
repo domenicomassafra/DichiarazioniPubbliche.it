@@ -159,8 +159,8 @@ Already implemented and tested:
 Examples of historical blockers in the frozen DP-* register (check GitHub
 for their current disposition):
 
-- `DP-201` — official OmniRoute tiered claim-extraction path;
-- `DP-204` — live remote-ASR receipt requires configured provider credential.
+- `DP-201` — former claim-extraction gateway route (retired by owner decision on 4 December 2026);
+- `DP-204` — remote-ASR receipt remains blocked; Groq is excluded under current owner policy.
 
 At the **historical** verified 2026-10-10 checkpoint, `main` and `origin/main` matched,
 GitHub CI passed, and no other local branch, worktree or stash existed.
@@ -240,7 +240,7 @@ Frontend development:
 
 ```bash
 cd web
-npm install
+npm ci
 npm run check
 npm run build
 ```

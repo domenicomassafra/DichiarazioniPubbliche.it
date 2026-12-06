@@ -108,15 +108,14 @@ target; runtime gates remain unchanged pending explicit implementation/acceptanc
 
 **Budget answer:** approximately **EUR10/month is a tentative target to estimate**,
 not a verified bill, quota entitlement or authorization to incur charges. The
-owner requires real daily consumption trials across Antigravity account/model
-quotas, audio provider usage and local-model electricity. Resolve the audio
-provider from the configured route (currently Groq in the project); do not assume
-that the owner's spoken "Grok" names a new provider. Reuse existing receipts/cost
-ledger and supported account usage interfaces. Measure before/after quota,
-requests, input/output tokens or reported quota units, retries, reset time, audio
+owner requires daily trials of Antigravity quotas and local-model electricity.
+Groq remote ASR is excluded. Internal transcription uses local Whisper MLX on
+the Studio, one file at a time; no remote provider or paid fallback is approved.
+Reuse the existing cost ledger and account-usage interfaces. Measure before/after
+quota, requests, input/output tokens or reported units, retries, reset time, audio
 duration, elapsed time and incremental energy where observable. Keep measured,
-estimated and unknown cost distinct; no automatic overage, account switching,
-new subscription or paid call is approved by the tentative number.
+estimated and unknown costs distinct. The EUR10 target authorizes no overage,
+account switching, new subscription or paid call.
 
 **Owner sequencing update, 2026-10-10:** use the owner's temporarily abundant
 existing GPT-6 entitlement through Codex/ChatGPT-web first, to acquire and validate
@@ -336,8 +335,8 @@ as work to redo:
 
 Current known external blockers remain explicit:
 
-- live claim extraction: official OmniRoute tiered path must pass a meaningful canary;
-- remote ASR: Groq credential must exist before a paid/live receipt can be produced.
+- live claim extraction: DP-638's CLIProxyAPI route needs an authenticated, cost-bounded receipt;
+- remote ASR: Groq is excluded; no remote provider or paid fallback is approved. Local Whisper MLX handles internal transcription.
 
 ## Coordination receipt — 2026-09-24
 
@@ -469,10 +468,10 @@ without manual DB surgery.
 
 | Ticket | Status | Description | Depends on |
 |---|---|---|---|
-| DP-201 | BLOCKED | Official OmniRoute meaningful canary + cost gate | official provider path |
+| DP-201 | BLOCKED | CLIProxyAPI route needs an authenticated receipt and cost gate | DP-638 |
 | DP-202 | BLOCKED | One parent claim canary + Giuliani benchmark | DP-201 |
 | DP-203 | BLOCKED | Controlled claim-extraction fan-out | DP-202 |
-| DP-204 | BLOCKED | First live remote-ASR receipt and fallback acceptance | Groq credential |
+| DP-204 | BLOCKED | Remote ASR blocked; Groq excluded pending an owner-approved route | owner-approved route |
 | DP-205 | DONE | Daily/full-source polling mode with bounded coverage | M0 |
 | DP-206 | DONE | Add second and third source families without code duplication | DP-205 |
 | DP-207 | DONE | Timestamped claim acceptance across real content | DP-202 or deterministic fixture path |
@@ -643,7 +642,7 @@ Goal: make unattended operation and recovery boring and measurable.
 | DP-510 | DONE | Durable targeted provenance quarantine/hold + DP-431 cleanup + MiniPC restart/revalidation incident canary complete | DP-308; coordinate DP-501/504/505/431 |
 | DP-511 | DONE | Source drift/supersession/rights-expiry revalidation watch + durable MiniPC canary complete | DP-210, DP-215, DP-308, DP-510 |
 | DP-512 | IN PROGRESS | Truthful operation billing classification and retrospective reconciliation | DP-230, DP-506 |
-| DP-513 | FUTURE | Bounded empirical GPT-6/Antigravity/Groq/local-capacity pilot | DP-512, DP-506 |
+| DP-513 | FUTURE | Bounded empirical GPT-6/Antigravity/local-capacity pilot; Groq excluded | DP-512, DP-506 |
 | DP-514 | IN PROGRESS | EUR10-month planning envelope with atomic multi-interval dispatch caps | DP-512, DP-513, DP-506 |
 | DP-515 | IN PROGRESS | Economical incremental source monitoring with coverage and safe backoff | DP-209, DP-210, DP-211, DP-511, DP-512, DP-514 |
 | DP-517 | FUTURE | Reader Google sign-up/login/logout/delete MiniPC activation | DP-304, DP-307, DP-501, DP-502 |
@@ -1116,7 +1115,7 @@ Reporter **162 totale / 90 DONE / 52 IN PROGRESS / 6 BLOCKED /
 `source_watch_store_v1.py` assenti dal mirror. GET pubblico
 `/account/api/session` **404**, senza inferire configurazione del proxy.
 
-Skill: `~/.codex/skills/code-review/SKILL.md`; review locale Standards e
+Skill: `pr` dal catalogo skill installato; review locale Standards e
 Spec sul diff `main...HEAD` e sugli AC DP-312/517/515/405/429, limitata
 ai quattro seam sorgente principali, documenti originali e overlay (vuoto):
 nessun finding nuovo riproducibile nel perimetro esaminato, **non** audit
@@ -1134,16 +1133,15 @@ source/rights porta annotazioni autorizzate e Gold (DP-312), owner/
 privacy/OAuth produce grant + identità test (DP-517), budget/rights/
 PG operator rende ammissibile DP-515, owner/editoriale approva Persona
 first-class e pin (DP-405), AT reviewer esegue VoiceOver reale (DP-429).
-L'owner Core07 è responsabile della copia di trasporto
-`02-WAVE-001-COS.response.md` in ControlCenter dopo lease Ops concreta;
-**nessuna mutazione Ops** svolta dal coordinatore. Nessun DB, provider,
+L'owner Core07 era responsabile della copia `02-WAVE-001-COS.response.md` nel task
+workspace ControlCenter; il percorso locale non è più presente. Il coordinatore
+non ha modificato Ops. Nessun DB, provider,
 deploy, login, pubblicazione o main merge.
 
 ### Ripresa 15 ottobre 2026 — packet310, wave CoS 001
 
-Mandato corrente: preparare un solo prompt autocontenuto per trasporto umano
-Codex → Chat On Steroids; nessun worker/chat avviato da Codex. Prompt:
-`/Users/domenico/ControlCenter/src/controlcenter-ops/tasks/20260929-main-release-closure/310-prompt-to-prompt-20261015/02-WAVE-001-COS.prompt.md`.
+Mandato: preparare un prompt Codex → Chat On Steroids; nessun worker/chat avviato.
+Il prompt originale era nel task workspace ControlCenter, oggi assente.
 Le tranche datate sotto restano prove storiche, non la coda di dispatch corrente.
 
 Readback iniziale: integratore locale/remoto `8ebb12ea7e9adb0fdfa3ecfda1b6f6f6dd1873c2`,
@@ -1152,9 +1150,7 @@ puliti, zero stash/PR aperte. Reporter fresco: 162/90 DONE/72 non DONE,
 READY=0, PLAN/ticket coerenti; preflight NO-GO/49. CI `38636192174`
 sullo stesso HEAD esegue soltanto repository contract; altri job skipped.
 
-Skill attive per questa consegna documentale:
-`/Users/domenico/.codex/skills/skill-writing-for-agents/SKILL.md` (scrittura)
-e `/Users/domenico/.codex/skills/code-review/SKILL.md` (review locale proporzionata).
+Skill: `writing-for-agents` (scrittura) e `pr` (review), dal catalogo installato.
 Passo: prompt con quattro posti nominati DP-312/517/515/405, ammessi solo
 su criteri originali eseguibili, più integrazione/review del coordinatore.
 Frontiera indipendente: nessun nuovo lavoro per aggirare fonte/Gold,

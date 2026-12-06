@@ -2,6 +2,11 @@
 
 Data: 2026-09-22.
 
+**Current disposition (4 December 2026):** This is a v0 runtime record. The former
+OmniRoute gateway is retired; claim extraction uses the CLIProxyAPI loopback route
+under DP-638. Groq remote ASR is excluded; internal transcription uses local Whisper
+MLX on the Studio, one file at a time. The provider observations below are historical.
+
 Questo documento descrive la prima pipeline runtime realmente consumer della
 queue PostgreSQL di Dichiarazioni Pubbliche. L'ordine operativo è:
 
@@ -47,7 +52,7 @@ Con un solo transcript candidate:
 
 ## Private artifact store
 
-Default: ~/.local/share/dichiarazioni-pubbliche/
+Default sul MiniPC runtime host: ~/.local/share/dichiarazioni-pubbliche/
 
 Guardrail:
 
@@ -61,7 +66,7 @@ Guardrail:
 
 Implementazione: poc/dichiarazioni_pubbliche/remote_asr.py.
 
-La lane primaria implementata è Groq whisper-large-v3-turbo. Il contract usa
+La lane remota implementata all'epoca era Groq whisper-large-v3-turbo. Il contract usa
 l'endpoint OpenAI-compatible di Groq, verbose_json e segment timestamps.
 Quando l'origine è un podcast RSS con URL audio pubblico, viene passato
 direttamente l'URL: il MiniPC non deve scaricare l'MP3 solo per inoltrarlo.
@@ -75,9 +80,9 @@ Il prezzo documentato di whisper-large-v3-turbo al momento della verifica era
 USD 0,04 per audio-hour. È un policy input versionabile, non una garanzia
 permanente.
 
-Stato MiniPC: GROQ_API_KEY non è configurata nel runtime Dichiarazioni Pubbliche. I job ASR
-sono quindi BLOCKED con GROQ_API_KEY_MISSING: zero richiesta di rete e zero
-costo finché la credenziale non viene configurata esplicitamente.
+Stato corrente: Groq è escluso dalla policy owner e non deve essere configurato. I job
+remote-ASR restano BLOCKED con `GROQ_API_KEY_MISSING` come reason code storico; zero
+richiesta di rete e zero costo. La trascrizione interna usa Whisper MLX locale sullo Studio.
 
 ## Cost accounting e circuit breaker
 
@@ -97,7 +102,7 @@ concorrenza accidentale fra timer e invocazioni manuali.
 
 Implementazione: poc/dichiarazioni_pubbliche/health_digest.py.
 
-Output privato: ~/.local/state/dichiarazioni-pubbliche/health.json.
+Output privato sul MiniPC runtime host: ~/.local/state/dichiarazioni-pubbliche/health.json.
 
 Permessi: directory 0700, file 0600.
 
@@ -219,10 +224,10 @@ health digest 15 minuti.
 
 ## Blocker reali rimasti
 
-1. Claim extraction: l'artefatto OmniRoute ufficiale corrente non completa
-   ancora la route tiered su prompt reali. Executor, cost gate e DB persistence
-   sono già implementati; manca soltanto un runtime provider sano e la
-   configurazione least-privilege della credenziale/cost rate.
-2. Remote ASR: la lane è implementata ma manca GROQ_API_KEY nel runtime.
+1. Claim extraction: il precedente artefatto OmniRoute è ritirato; usare soltanto
+   la route CLIProxyAPI loopback documentata in DP-638 e mantenere i parent BLOCKED
+   finché non esiste una ricevuta valida.
+2. Remote ASR: Groq è escluso e non esiste un provider remoto approvato; mantenere
+   la capability BLOCKED e usare Whisper MLX locale per la trascrizione interna.
 
 Questi blocker sono modellati come BLOCKED, non come retry infiniti.

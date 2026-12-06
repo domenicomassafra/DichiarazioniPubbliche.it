@@ -58,12 +58,10 @@ appoint counsel, decide a lawful basis, or authorize a public launch.
   quarantine and source-drift/supersession runtime proof. DP-507/DP-508 remain conditional
   FUTURE surfaces and must be re-reviewed before any admin/intake exposure; their absence is
   not converted into `NOT_APPLICABLE` without the owner/security record required below.
-- The current runtime baseline reports private processing and zero public dossiers, with
-  OmniRoute claim extraction blocked and Groq ASR blocked. Those provider states remain
-  visible in the launch packet.
-- No files named `W0S`, `W0R`, or `W0O` were found in this checkout. External reports,
-  if supplied later, must be referenced by stable ID/hash and not silently treated as
-  this ticket's proof.
+- Baseline: private processing, zero public dossiers, former gateway blocked and
+  remote ASR blocked (Groq excluded). DP-638 governs current claim-extraction proof.
+- No `W0S`, `W0R`, or `W0O` files were found. External reports need stable IDs/hashes
+  and read-back before they count as proof.
 - No accepted qualified legal reviewer, public security contact, approved deployment
   profile, or production launch authorization is present.
 

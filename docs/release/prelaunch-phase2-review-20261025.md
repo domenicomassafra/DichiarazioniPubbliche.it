@@ -2,6 +2,8 @@
 
 **Ticket:** [#96](https://github.com/domenicomassafra/DichiarazioniPubbliche.it/issues/96). **Preparation:** [PR #376](https://github.com/domenicomassafra/DichiarazioniPubbliche.it/pull/376), merged in `18692545261f74bba2871368b93056135bf83e51`. **Mandate:** [owner #300](https://github.com/domenicomassafra/DichiarazioniPubbliche.it/issues/300#issuecomment-6396036497): second, distinct agent independently checks; a third distinct agent decides. **Review outcome: HOLD / NO-GO.** This is a completed *check* with adverse findings, not the third-agent disposition or source-use permission. Publication, provider dispatch, new accounts, bulk ingest and release remain unauthorised.
 
+**Current route note (4 December 2026):** The provider gateway referenced in this 25 October review was retired; extraction now uses CLIProxyAPI on the MiniPC under [DP-638](../ops/dp638-daily-machine.md). This review remains a historical NO-GO record for the candidate it assessed.
+
 ## Verified candidate and law boundary
 
 - Read the historical [DP-702 specification](../tickets/DP-702-prelaunch-legal-security-privacy-review.md), all 14 AC, the 16-row [Q-306 register](../policy/legal-closure-register.md), [20 October source analysis](../policy/legal-research-decisions-2026-10-20.md), [retention matrix](../ops/retention-matrix.md), [privacy purposes](../policy/privacy-processing-decisions-v1.json) and [account/log inventory](../ops/privacy-account-log-inventory-20261010.md). Historical machine receipts are retained as historical, not silently rebound to this candidate.
@@ -48,7 +50,7 @@ The 20 October analysis already provides conservative **engineering dispositions
 | 5 | PARTIAL CURRENT READBACK | Current #387 API source hash equal, MiniPC process started after source mtime, DRAFT/empty; full bundle, static/CDN/current rollout assets still not attested |
 | 6 | HISTORICAL TECHNICAL PASS + UPDATED TARGETED PASS | SSRF/secret/privacy/projection tests historically; new #387 cache-race suite 2/2 OK, but no full release-candidate security matrix |
 | 7 | HISTORICAL TECHNICAL PASS / legal HOLD | Old isolated restore receipt, conservative retention guard; no approved purposes, periods, WAL/backup erasure or candidate restore |
-| 8 | HISTORICAL TECHNICAL PASS / updated provider HOLD | SLO/alerts/ops historical; new #300 mandates 12 subscribed Antigravity accounts via OmniRoute, STOP at quota, no paid fallback; actual eligible account/key gate must be verified before any POST |
+| 8 | HISTORICAL TECHNICAL PASS / updated provider HOLD | SLO/alerts/ops historical; new #300 mandates 12 subscribed Antigravity accounts via the then-configured provider gateway, STOP at quota, no paid fallback; actual eligible account/key gate must be verified before any POST |
 | 9 | BLOCKED | Nine failure rows have safe outcomes, signals and owners on paper; none has a complete *candidate* incident/consumer receipt for all nine |
 | 10 | BLOCKED | Public utility pages are not owned GDPR notices, terms, working complaint/rights/security channels; deliverability untested |
 | 11 | BLOCKED | Re-review triggers indexed; no real approved decision to invalidate/replay in release |

@@ -96,7 +96,7 @@ DICHIARAZIONI_PUBBLICHE_PUBLIC_PROJECTION_PATH=/abs/path/to/index.json npm run b
 
 ## Where credentials and private data must live
 
-- Provider credentials, `DICHIARAZIONI_PUBBLICHE_OMNIROUTE_BASE_URL`, `DICHIARAZIONI_PUBBLICHE_DATABASE_URL`, and
+- Provider credentials, `DICHIARAZIONI_PUBBLICHE_MODEL_BASE_URL`, `CLIPROXYAPI_KEY_SERVIZI`, `DICHIARAZIONI_PUBBLICHE_DATABASE_URL`, and
   similar secrets belong in the environment or an operator-local ignored file — never in
   the repository.
 - Raw media, full private transcripts, browser profiles, cookies, and production

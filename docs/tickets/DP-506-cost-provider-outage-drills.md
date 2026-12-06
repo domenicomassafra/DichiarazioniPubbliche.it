@@ -4,6 +4,11 @@ Status: DONE
 Milestone: M5
 Depends on: DP-504
 
+**Current route note (4 December 2026):** The outage receipt below used the former
+provider-gateway reason code. OmniRoute is retired and Groq remote ASR is excluded;
+current claim-extraction proof must use DP-638's CLIProxyAPI route, and remote ASR
+remains blocked with no paid fallback.
+
 ## Outcome
 
 Fail closed on unpriced paid work, enforce cost circuit breakers, and prove provider outage becomes explicit BLOCKED state without quality downgrade or downstream fan-out.

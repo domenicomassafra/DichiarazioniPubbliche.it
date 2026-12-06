@@ -79,6 +79,10 @@ Ricognizione iniziale: 2026-09-21.
 
 ## Speech-to-text providers
 
+Groq references below are retained as historical research sources only. Current owner
+policy excludes Groq remote ASR; internal transcription uses local Whisper MLX on the
+Studio, one file at a time.
+
 - Groq Speech to Text — https://console.groq.com/docs/speech-to-text
 - Groq rate limits — https://console.groq.com/docs/rate-limits
 - Groq Whisper Large v3 Turbo — https://console.groq.com/docs/model/whisper-large-v3-turbo

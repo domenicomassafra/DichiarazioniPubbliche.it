@@ -75,9 +75,8 @@ canonical identity was fully verified on 2026-10-04, a fresh production backup w
 created with the canonical naming and the temporary rename-era rollback bundle was
 deleted so obsolete runtime identities would not remain on disk.
 
-Current recovery authority:
-
-`~/.local/share/dichiarazioni-pubbliche-backups/20261004T014945Z/`
+Recovery authority at the time: the 4 October 2026 post-cutover backup directory.
+That backup has since rotated out; see DP-701 for the current recovery state.
 
 The set contains `dichiarazioni_pubbliche.dump`, its SHA-256 and the row-count manifest;
 `pg_restore --list` validation passed at creation time.
@@ -88,8 +87,8 @@ Runtime authority was migrated to:
 
 - mirror: /home/udodo/src/DichiarazioniPubbliche.it;
 - database: dichiarazioni_pubbliche;
-- config: ~/.config/dichiarazioni-pubbliche;
-- private/state data: ~/.local/share/dichiarazioni-pubbliche and
+- config on the MiniPC runtime host: ~/.config/dichiarazioni-pubbliche;
+- private/state data on the MiniPC runtime host: ~/.local/share/dichiarazioni-pubbliche and
   ~/.local/state/dichiarazioni-pubbliche;
 - systemd prefix: dichiarazioni-pubbliche-*.
 

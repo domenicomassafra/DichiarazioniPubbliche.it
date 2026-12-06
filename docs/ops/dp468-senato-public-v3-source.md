@@ -50,7 +50,7 @@ editorial completion receipts required by the current autopublish contract,
 and the challenge status. The autonomous
 receipt reader `JournalReviewPacketReader` is now available as a component,
 but still requires a separately authenticated current-candidate source and
-genuine OmniRoute completion receipts. The attestation and challenge readers
+authenticated CLIProxyAPI receipts. The attestation and challenge readers
 remain unconnected. The receipt reader additionally requires an independently
 authenticated provider execution witness, because append-only journal entries
 alone can be fabricated by a local writer; none of these lanes defaults to approval.
@@ -82,7 +82,8 @@ The production caller must still supply those *actual* external authorities,
 registered model-scoped credentials, verified Senato Capture/body/rights state
 and release pin. The nightly auditor and public consumer are not activated by
 the composition function. No production consumer calls it yet, so the live
-site remains on v2 until #413 and #98 complete their independent gates.
+site remains on v2 until #98 completes its release gate. Owner decision
+4 December 2026 retired #413's former route; DP-638 governs current receipts.
 Call `build_public_projection(adapter, include_public_statements=True)`
 only in a private verification context; the existing producer calls every
 proof reader and silently omits an ineligible Statement. An empty bundle
@@ -93,15 +94,14 @@ is **HOLD**, not an eligible public release.
 - The existing private rights registry always denies `EXCERPT_PUBLIC`;
   source-specific, version-bound public quotation/privacy/retention/correction
   authority with legal citations and revocation readback is still required.
-- Genuine OmniRoute completion IDs and independently authenticated execution
-  witnesses remain required for the selected editorial path. Under owner
-  decision 49 (`config/autopublish.v1.json`, 10 November), an ordinary ready
-  Statement requires one editor; documented uncertainty requires two distinct
-  models plus a third audit. Synthetic test overrides are never usable here.
+- Authenticated CLIProxyAPI receipts remain required. Under owner decision 49
+  (`config/autopublish.v1.json`, 10 November), a ready Statement needs one editor;
+  documented uncertainty needs two distinct models and a third audit. Test
+  overrides cannot be used.
 - Production candidate, current proof, challenge and correction adapters
   require authenticated durable implementations; the current system has
   only their boundaries. There is no public release pin issuer in this change.
-- The independent #355/#98 release process must verify full Person/Statement
+- The remaining #98 release process must verify full Person/Statement
   hash coherence, private canary, atomic switch, API/HTML/search/sitemap/CDN,
   withdrawal and correction before any GO-PUBLIC.
 
@@ -132,11 +132,10 @@ Capture hash; the private-use rights record was `CLEARED` through
 `decision=HOLD`, `attribution_approved=false`, `publication_authorized=false`.
 No public quote, Person resolution, fact, inconsistency or topic was approved.
 
-The public 10/10/10/10 batch still requires independent identity and quotation
-review, source-specific `EXCERPT_PUBLIC` authority, all six GDPR processing
-decisions, genuine upstream model receipts from #413 and the deployed v3
-consumer/correction/rollback proof from #98. Neither a count of speaker URIs
-nor a private rights record satisfies those requirements.
+The public 10/10/10/10 batch needs independent identity and quotation review,
+source-specific `EXCERPT_PUBLIC` authority, six GDPR decisions, authenticated
+CLIProxyAPI receipts and #98's v3 consumer/correction/rollback proof. Speaker
+URI counts and private rights records do not satisfy these requirements.
 
 ## Official licence-scope reconciliation (8 November 2026)
 
@@ -166,15 +165,13 @@ with each exact URL above; a changed hash requires a fresh review rather than
 blindly trusting this dated snapshot. These hashes prove fetched body bytes,
 not the applicability of a public licence to an individual passage.
 
-**Disposition: PRIVATE_HOLD / NO-GO.** The independent rights reviewer must
-identify the exact source/segment, original source link, author and third-party
-rights, applicable licence version and attribution, publication purpose,
-verbatim/no-derivatives constraints, renewal/revocation path and current
-receipt. Separately confirm the six lawful processing decisions, identity,
-wording, current Capture and distinct #413 execution reviews before issuing
-any version-bound `EXCERPT_PUBLIC` authority. This evidence is a preparatory
-source review; it issues no grant, changes no ledger record and cannot unlock
-the consumer on its own.
+**Disposition: PRIVATE_HOLD / NO-GO.** The rights reviewer must identify the
+source/segment, original link, author and third-party rights, licence version,
+attribution, purpose, verbatim/no-derivatives terms, renewal/revocation path
+and current receipt. Confirm the six lawful-processing decisions, identity,
+wording, Capture and per-record execution reviews before issuing version-bound
+`EXCERPT_PUBLIC` authority. This is preparatory evidence; it grants no rights,
+changes no ledger record and cannot unlock the consumer.
 
 ## One-candidate independent rights assessment (8 November 2026)
 
@@ -221,14 +218,12 @@ or a current private Capture/publication receipt.
   Product review also requires separately authenticated upstream execution
   receipts, rather than the fact that a Codex reviewer ran on this document.
 
-**Disposition for this candidate: `PRIVATE_HOLD / NO-GO`.** Next verifiable
-steps are current Capture/wording/offset readback; two independently sourced,
-non-biometric identity signals; a dated, source-and-passage-bound rights
-decision with revocation and attribution; actual per-family GDPR necessity,
-notice, access, retention and independent-review receipts; then the genuine
-editorial execution witness (or the escalated 2+1 path on recorded uncertainty;
-#413) and public v3 release/correction
-readback (#98). None was minted by the read-only assessment.
+**Disposition for this candidate: `PRIVATE_HOLD / NO-GO`.** Next steps: current
+Capture/wording/offset readback; two independent non-biometric identity signals;
+dated source/passage rights decision with revocation and attribution; six GDPR
+necessity, notice, access, retention and review receipts; authenticated editorial
+witness (or 2+1 for recorded uncertainty); and #98 public v3 correction readback.
+The read-only assessment created none of these proofs.
 
 ## New first-batch text selection (10 November 2026; private-candidate status)
 
@@ -272,15 +267,14 @@ name comes from the original `TLCPerson`, not from a second identity witness.
 | 87 | Bilotti | 32851 | 424:510 | `50b477306fe9a7d69d4a7dc5bb54345090e368931595fbad78dde989e1c0e0ee` |
 | 88 | Stefani | 29185 | 277:373 | `22e538c7a8ab357dc01f74aef561bccd6664f3aca5b55da7a1e8cad4b246cf05` |
 
-**Status: 16 selected / 0 authorized for publication.** The 16 excerpts
-have a source-integrity and literal-match check only; they have **zero**
-genuine per-item OmniRoute editorial execution receipts, zero independently
-established dual speaker-identity signals, and zero public source-specific
-rights grants. The six required GDPR processing families remain `BLOCKED`.
-Product review must independently establish these authorities for **each**
-record, then #98 must prove a persistent v3 correction, withdrawal and
-CDN readback before public release. These metadata rows cannot be passed to
-the publication pipeline as approvals and do not alter `launch-set-v1.json`.
+**Status: 16 selected / 0 authorized for publication.** The excerpts passed
+source-integrity and literal-match checks only. They have no authenticated
+per-item editorial receipts, dual identity signals or public rights grants.
+Original readback used the retired route; current proof requires DP-638
+CLIProxyAPI. All six GDPR families remain `BLOCKED`. Product review must
+establish each authority; #98 must prove v3 correction, withdrawal and CDN
+readback. These metadata rows are not approvals and do not alter
+`launch-set-v1.json`.
 
 The [11 November MiniPC readback](dp468-16-live-private-readback-20261111.md)
 verifies all 16 source/role candidates, still without publication authority.

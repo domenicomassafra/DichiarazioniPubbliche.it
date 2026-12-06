@@ -51,7 +51,7 @@ I ticket restano ordinati per catena di valore, con status **originale** e prior
 | **DP-408 · BLOCKED** | **P2 · DEFER** | Trace soltanto con relazione longitudinale umanamente revisionata e test AT; nessuna inferenza su intenzione/menzogna. |
 | **DP-229 · IN PROGRESS** | **P2 · DEFER** | Prima un caso ad alto rischio legalmente attivabile: reviewer/challenger indipendente **persistente**, waiver qualificato e attestazione AC-229.8; il runtime ora tiene correttamente il blocco. |
 | **DP-234 · IN PROGRESS** | **P2 · DEFER** | Chiedere contratto di accesso/licenza DVNS e valore incrementale rispetto a fonte parlamentare prima di un canary; no secondo adapter live in parallelo per completare il numero. |
-| **DP-201 · BLOCKED** | **P2 · DEFER** | Solo credenziale, quota, esecuzione ufficiale OmniRoute significativa e ricevuta costo/modello, senza sostituzione opportunistica del provider. |
+| **DP-201 · BLOCKED** | **P2 · DEFER** | Solo credenziale, quota, esecuzione significativa tramite il gateway allora previsto e ricevuta costo/modello, senza sostituzione opportunistica del provider. |
 | **DP-202 · BLOCKED** | **P2 · DEFER** | Conseguenza di DP-201: parent live e benchmark Giuliani sul percorso ufficiale, prima dei child. |
 | **DP-203 · BLOCKED** | **P2 · MERGE CANDIDATE** | Pianificare unica campagna DP-201→202→203 di accettazione, conservando gate autonomo di costi/fanout/replay. Zero child dopo parent fallito. |
 | **DP-204 · BLOCKED** | **P2 · DEFER** | Solo audio e Groq ASR con credenziale, dati/trasferimento autorizzati, costi e risultato reale. Non è prerequisito per il primo source testuale. |
@@ -87,7 +87,7 @@ Scelta owner A: preview informativa / primo record reale / stable-v1
                    → DP-704 replay, correction, rollback → DP-705 stable-v1
 
 Esperimenti opzionali separati:
-  OmniRoute DP-201 → DP-202 → DP-203       Groq DP-204 → DP-208
+  gateway DP-201 → DP-202 → DP-203         Groq DP-204 → DP-208
   DVNS DP-234 (licenza)                    Admin DP-507 / intake DP-508 (trigger)
 ```
 
@@ -111,8 +111,8 @@ Per il MiniPC: prima identificare **SHA/mirror/schema effettivi** e leggere gli 
 
 ## Skill di grilling locale: reperita, nome effettivo e vincoli
 
-- `/Users/domenico/.agents/skills/plan-grilling/SKILL.md` — trovato e letto (24 righe). Le copie sotto `/Users/domenico/.codex/skills/plan-grilling/` e `/Users/domenico/.claude/skills/plan-grilling/` hanno lo **stesso SHA-256** del file verificato (`f86f4716c4c2a2475aa1d578e76bd4b40351a2ff829384b4eecdec1a9947876d`).
-- `/Users/domenico/.agents/skills/code-architecture-review/references/grilling-protocol.md` — trovato e letto: richiama `plan-grilling` per interrogare scelte e dipendenze architetturali.
+- `grilling` — skill attuale nel catalogo installato per il confronto a round e la verifica delle dipendenze; sostituisce i vecchi percorsi `plan-grilling` non più presenti.
+- `codebase-design` — skill attuale per il vocabolario e la revisione delle scelte architetturali; sostituisce il vecchio riferimento `code-architecture-review` non più presente.
 - Nessuna skill con nome esatto `grilling-me` è risultata nella scansione degli usuali percorsi locali. **Non inventare un comando `/grilling-me` o un'invocazione runtime.** Se l'ambiente dell'agente espone quella skill, leggerne istruzioni e catalogo prima di usarla.
 
 La skill reale **`plan-grilling`** impone un **albero di decisioni in round**: chiedere in ogni round l'intera *frontier* di decisioni con prerequisiti già soddisfatti, numerare le domande e offrire una risposta raccomandata (`❓ Qn`, `➡️`); attendere le risposte dell'owner, poi ricostruire la frontier. I fatti tecnici vanno accertati dall'agente, non delegati all'owner; decisioni senza prerequisiti soddisfatti restano al round successivo. La sessione termina quando l'albero è attraversato e condiviso, prima di agire sulle scelte. Questo differisce dal prompt già scritto in `FINAL-PENDING-GRILLING-2026-10-10.md` che chiedeva **12 domande una per volta**: chi condurrà il grilling dovrà scegliere **esplicitamente** il protocollo da applicare e aggiornare quel prompt, senza presentare le due modalità come identiche.

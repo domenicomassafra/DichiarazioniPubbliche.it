@@ -14,17 +14,18 @@ ticket, `health_digest.py`, `test_health_digest.py` and, if needed, a separate
 real-PostgreSQL consumer regression. CoS retains Git/index/ref ownership and
 `PLAN.md`; root reconciles the shared plan after settlement.
 
-Skill source: `/Users/domenico/.codex/skills/code-implement/SKILL.md`, including
-its Ponytail ladder. Step: reproduce the digest misclassification, then reuse
+Skill source: the current `auto-implement` skill from the installed catalog,
+including its Ponytail ladder. Step: reproduce the digest misclassification, then reuse
 the existing queue-store receipt reader and `reconcile_operation_billing`
 instead of adding another billing model, SQL writer or datastore. Existing
 implementation at the current integrator revision is adopted unchanged for
 receipt replay/conflict and unverified-billing semantics. No additional
 dependency or external-provider integration is needed for this consumer fix.
 Frontier: implementation, review, local/MiniPC disposable proof and full
-Python verification complete. Root owns publication in the independent
-checkout `/Users/domenico/Code/DP-512-health-review-20261015`, branch
-`fix/dp512-health-cost-unknown-20261015`; the CoS checkout/index is preserved.
+Python verification complete. Root owns publication on
+`fix/dp512-health-cost-unknown-20261015`. The former
+`DP-512-health-review-20261015` worktree is gone; recreate it from `origin/main`
+before future work. The CoS checkout/index is preserved.
 The single requested Codex subagent is settled; no disposable server remains.
 Full closure remains blocked on the original independent billing evidence,
 corrections/refunds, reservations and authoritative MiniPC acceptance. No
@@ -32,14 +33,10 @@ AC/status, source rights, production data or activation is authorized by this
 slice. The existing PR billing/merge gates remain; root publishes an
 independent review branch without using the CoS index/ref lease.
 
-Ponytail source actually read before design is the maintained donor fusion
-inside the canonical `code-implement` skill: upstream
-`DietrichGebert/ponytail`, revision
-`14a0d79548d4de8fc2de95c1b94bb0de63a739d3`,
-`skills/ponytail/SKILL.md` (MIT). The skill's separate `internal ponytail`
-locator was not found in the enabled Codex/Agent Skills or DStack package
-skill trees; no separate internal file load is claimed. The fused ladder was
-applied directly: existing canonical receipt reader/reconciliation, no new
+The Ponytail ladder in `auto-implement` incorporates
+`DietrichGebert/ponytail` at `14a0d79548d4de8fc2de95c1b94bb0de63a739d3`
+(`skills/ponytail/SKILL.md`, MIT). Its separate internal locator is absent from
+the installed catalog. The ladder was applied directly: existing canonical receipt reader/reconciliation, no new
 dependency, writer, migration, service or billing authority.
 Milestone: M5 — reliability, security, operations, and data lifecycle
 Depends on: DP-230, DP-506

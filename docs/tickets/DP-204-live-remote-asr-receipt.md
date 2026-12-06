@@ -2,7 +2,9 @@
 
 Status: BLOCKED  
 Milestone: M2  
-Blocked by: configured Groq credential
+Blocked by: owner-approved remote-ASR route (none currently; Groq excluded)
+
+**Current disposition (4 December 2026):** Groq remote ASR is excluded by owner policy. No remote-ASR provider or paid fallback is approved; internal transcription uses local Whisper MLX on the Studio, one file at a time. This ticket remains `BLOCKED`; its original live-receipt criteria cannot be satisfied through Groq.
 
 ## Outcome
 
@@ -22,10 +24,10 @@ receipt, and validate that transcription disagreement propagates to publication 
 
 **Status unchanged; original acceptance checkboxes and dated proof remain authoritative.** This is a future target update, not source-rights approval or completion. Source: native lane A packet.
 
-**Baseline and preserved proof:** Existing bullets: out-of-Git Groq credential, bounded audio/cap, model/request/cost receipt, disagreement hold, no library fanout, MiniPC.
+**Baseline and preserved proof:** Existing bullets: historical out-of-Git Groq credential path (now excluded), bounded audio/cap, model/request/cost receipt, disagreement hold, no library fanout, MiniPC.
 
 **Target delta and remaining acceptance:** Define media-language and transcript-variant/source clock/segment hash readback and a negative test where negation/name/number disagreement blocks exact quotation; no model/provider switch or cost invention. Credential + budget + authorized sample remain external.
 
-**Phase / dependencies:** Phase 1; hard approved Groq credential and source/audio use permit; soft A-NEW-05/B quote guard, D cost; ASR owner.
+**Phase / dependencies:** Phase 1; hard owner-approved remote-ASR route and source/audio use permit (Groq excluded); soft A-NEW-05/B quote guard, D cost; ASR owner.
 
 **Related future specifications (separate ownership):** DP-239, DP-513. These coordination links are not newly asserted hard dependencies on this existing ticket. Hold when rights, attribution, budget or actual MiniPC acceptance is absent.

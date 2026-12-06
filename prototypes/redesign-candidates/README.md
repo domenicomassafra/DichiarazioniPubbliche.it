@@ -51,4 +51,5 @@ fixture inventate, **non del sito pubblico**.
 Lo stato autentico del consumer pubblico va verificato separatamente e non
 deve essere dedotto dalle fixture. Le prove automatiche di viewport e di
 navigazione non sostituiscono VoiceOver, una sessione d'uso con persone o la
-decisione estetica dell'owner. La scelta resta **PENDING_OWNER_SELECTION**.
+decisione estetica dell'owner. La direzione A è selezionata soltanto per la preview;
+l'identità visiva finale approvata dall'owner resta **PENDING_OWNER_SELECTION**.

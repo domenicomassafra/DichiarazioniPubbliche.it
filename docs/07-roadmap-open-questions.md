@@ -5,6 +5,11 @@
 > backlog. In particular, the repository-code license question was resolved by ADR 0005
 > as Apache-2.0.
 
+> **Current provider disposition (4 December 2026):** The former OmniRoute gateway is
+> retired; claim extraction uses the CLIProxyAPI loopback route under DP-638. Groq
+> remote ASR is excluded; internal transcription uses local Whisper MLX on the Studio,
+> one file at a time. Provider checkboxes below are historical roadmap evidence.
+
 ## Fase 0 — Research
 
 - [x] idea generale;
@@ -99,7 +104,7 @@
 
 - [x] ingest YouTube caption-first per copie pubbliche;
 - [x] transcript/caption piattaforma ove disponibile;
-- [ ] fallback STT — executor remoto implementato, runtime bloccato da GROQ_API_KEY_MISSING;
+- [ ] fallback STT — the historical Groq remote executor is excluded; local Whisper MLX is the current internal transcription path.
 - [ ] diarization;
 - [ ] timestamped claims;
 - [ ] pre-analyzed content pages.

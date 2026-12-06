@@ -3,6 +3,10 @@
 Status: DONE  
 Milestone: M5  
 
+**Current provider note (4 December 2026):** Groq remote ASR is excluded by owner
+policy. The 4xx response sanitization below remains defensive handling for the legacy
+adapter and does not authorize or imply current Groq calls.
+
 ## Problem
 
 Post-governance review found three fail-open/secret-retention edges:

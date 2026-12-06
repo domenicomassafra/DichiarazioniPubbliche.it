@@ -32,11 +32,11 @@ rendering of that policy, not a second source of truth.
 |---|---|---|
 | `DEAD_LETTER` | `PAGE` | Fix the underlying cause, then requeue deliberately; never bulk-requeue. |
 | `FAILED` | `PAGE` | Investigate the failed source and retire it explicitly only if it is truly gone/unsupported. |
-| `OMNIROUTE_HTTP` | `PAGE` | Leave affected work blocked and investigate the configured route; do not substitute a provider/model. |
+| `OMNIROUTE_HTTP` | `PAGE` | Legacy gateway route is retired; keep work blocked. Use only the approved CLIProxyAPI route on the MiniPC when DP-638's loopback/model constraints apply. |
 | `CLAIM_EXTRACTION_CANARY_FAILED` | `PAGE` | Keep claim fan-out disabled and preserve the failed canary receipt. |
 | `SLO_BREACH` | `PAGE` | Follow the breached SLO's named action without lowering a publication or validation gate. |
-| `OMNIROUTE_API_KEY_MISSING` | `NO_PAGE` | Expected credential blocker; configure the intended credential and rerun the canary before unblocking. |
-| `GROQ_API_KEY_MISSING` | `NO_PAGE` | Leave audio work blocked until the intended credential is configured. |
+| `OMNIROUTE_API_KEY_MISSING` | `NO_PAGE` | Legacy gateway credential is retired; do not configure a new key or rerun the old canary. Keep work blocked until the approved CLIProxyAPI route has its own authenticated receipt. |
+| `GROQ_API_KEY_MISSING` | `NO_PAGE` | Groq is excluded by owner policy; do not configure a key or use a remote fallback. Keep remote-ASR work blocked; internal transcription uses local Whisper MLX on the Studio, one file at a time. |
 | `DEFERRED` | `NO_PAGE` | Respect budget/rate-limit backoff; do not reset counters or change provider/model. |
 | `COST` | `NO_PAGE` | Verify that the configured cap is intentional and let the budget window roll. |
 | `SLO_AT_RISK` | `NO_PAGE` | Review in the routine digest; do not page solely for the at-risk state. |
@@ -52,7 +52,7 @@ Operator rules:
 - never publish from an incomplete restore or stale/tampered projection;
 - record runtime-affecting acceptance on the MiniPC.
 
-The private digest is extended by `poc/dichiarazioni_pubbliche/health_digest.py`; SLOs live in `ops/slo.py`; taxonomy/actions live in `ops/taxonomy.py`. DP-505 remains in progress until the representative matrix above is exercised against the MiniPC runtime and the resulting sanitized receipt is accepted.
+The private digest is extended by `poc/dichiarazioni_pubbliche/health_digest.py`; SLOs live in `ops/slo.py`; taxonomy/actions live in `ops/taxonomy.py`. DP-505 is DONE; its representative MiniPC matrix and sanitized PAGE/NO_PAGE receipt are recorded in the ticket.
 
 ## Local reviewer identity authority (DP-311)
 

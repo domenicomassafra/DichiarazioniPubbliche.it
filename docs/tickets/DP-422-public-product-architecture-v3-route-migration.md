@@ -160,9 +160,8 @@ opening/closing of Person phone filters with focus restoration, and detects
 external/provider requests (**0**). All browser assertions pass. This is a
 fuller route QA matrix, not a real VoiceOver human session.
 
-Visual evidence (the 18 desktop/phone, nine zoom, grayscale and three annotated
-comparison PNGs) is retained outside Git at
-`/Users/domenico/ControlCenter/_local/dp422-qa-20261010/screenshots/`.
+The 18 desktop/phone, nine zoom, grayscale and three annotated PNGs were in the
+former ControlCenter QA folder, now absent. The historical QA summary remains here.
 Comparing each desktop family with the frozen
 `prototypes/final-hybrid/{home,explore,statement,person,topic,content,trace,method,utility}.png`
 shows remaining significant visual differences: Home uses a stacked oversized
@@ -221,9 +220,8 @@ The strengthened `web/scripts/check-browser-qa.mjs` now asserts real layout
 geometry for Home/Method/Utility on desktop and phone, full-nine-family
 desktop/phone and exact 200% zoom, Person grayscale/keyboard/AX checks,
 without-color/reduced-motion behavior and zero external/provider fetches.
-Twenty-seven family/viewport captures, plus the earlier comparison proofs,
-are held **outside Git** under
-`/Users/domenico/ControlCenter/_local/dp422-qa-20261010/layout-fix/`.
+Twenty-seven family/viewport captures and earlier comparisons were in the former
+ControlCenter layout-fix folder, now absent. Browser assertions remain in the test harness.
 Astro check/build, route/canonical, design, correction-consistency and
 public-quality checks pass. The existing released MiniPC approved projection
 remains intentionally empty; no dynamic Person/Statement/Topic/Content/Trace

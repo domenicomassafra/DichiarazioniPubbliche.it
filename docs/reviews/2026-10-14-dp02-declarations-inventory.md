@@ -1,10 +1,10 @@
 # DP02 / ControlCenter 297 — inventario delle dichiarazioni e dei documenti pubblici
 
-**Rilevazione sorgente:** 2026-10-14, checkout `DP-20261014-all-lanes-integrator`, branch `integrate/dp-20261014-all-lanes`. **Classificazione:** inventario read-only delle evidenze, **non** autorizzazione editoriale, parere legale, certificazione di deploy o chiusura di ticket. Le parole «presente» e «implementato» descrivono file/route sorgente; non attestano contenuto pubblicato su MiniPC/CDN. Il numero di dichiarazioni pubbliche effettivamente approvate va letto dalla proiezione/runtime autorizzati al momento del rilascio, non da fixture o dal solo sorgente.
+**Rilevazione sorgente:** 2026-10-14, checkout storico `DP-20261014-all-lanes-integrator` (worktree non più presente), branch `integrate/dp-20261014-all-lanes`. **Classificazione:** inventario read-only delle evidenze, **non** autorizzazione editoriale, parere legale, certificazione di deploy o chiusura di ticket. Le parole «presente» e «implementato» descrivono file/route sorgente; non attestano contenuto pubblicato su MiniPC/CDN. Il numero di dichiarazioni pubbliche effettivamente approvate va letto dalla proiezione/runtime autorizzati al momento del rilascio, non da fixture o dal solo sorgente.
 
 ## Autorità e perimetro
 
-- Mandato esterno: `/Users/domenico/ControlCenter/src/controlcenter-ops/tasks/20260929-main-release-closure/297-handoff-restart-20261012/02-dichiarazioni-pubbliche.prompt.md`, con `README.md` nella stessa cartella. Il mandato conserva separati ricerca, prova, revisione, pubblicazione e accettazione runtime (sezioni «Git pubblico, runtime e prove» e «Loop fino alla chiusura»). La presente nota è un inventario subordinato, non una modifica al packet ControlCenter.
+- Mandato esterno: packet `297-handoff-restart-20261012` nel task workspace ControlCenter, con `README.md` nella stessa cartella. Il percorso locale originale non è più presente su questo host. Il mandato conserva separati ricerca, prova, revisione, pubblicazione e accettazione runtime (sezioni «Git pubblico, runtime e prove» e «Loop fino alla chiusura»). La presente nota è un inventario subordinato, non una modifica al packet ControlCenter.
 - Regole autorevoli: [GOVERNANCE](../../GOVERNANCE.md) per gerarchia di decisione e release; [PRODUCT](../../PRODUCT.md) per invarianti e superfici pubbliche; [CONTEXT](../../CONTEXT.md) per semantica della dichiarazione/claim/finding; [ARCHITECTURE](../../ARCHITECTURE.md) per proiezione fail-closed e autorità MiniPC; [PLAN](../../PLAN.md) e [specifiche dei ticket](../tickets/README.md) per stati/acceptance. Il contratto delle cartelle è descritto in [docs/README](../README.md) e in [AGENTS](../../AGENTS.md).
 - [LAUNCH](../../LAUNCH.md) distingue le **sei pagine informative** dall'**archivio editoriale**. Il suo snapshot registra una proiezione approvata vuota e nessuna autorizzazione a pubblicare claim reali; la situazione live successiva richiede verifica indipendente. Il [preflight informativo](../ops/informational-preview-bundle-preflight-20261010.md) separa esplicitamente `--bundle-only` dalla decisione umana: un controllo meccanico verde mantiene `launch_authorized=false`.
 
@@ -47,7 +47,7 @@ Queste etichette sono una **mappa delle superfici realmente esistenti**, non nom
 | Ambito | Percorso effettivo e ruolo | Confine |
 | --- | --- | --- |
 | SOP / procedure | [`docs/ops/operator-runbook.md`](../ops/operator-runbook.md), [`informational-preview-bundle-preflight-20261010.md`](../ops/informational-preview-bundle-preflight-20261010.md), [`docs/ops/`](../ops/) | Procedure operatore e prove di bundle; non policy di privacy per i visitatori e non licenza di pubblicare. Nessuna directory autonoma `SOP/` risulta nel repository. |
-| Skills / agenti | Nel repository DP non risulta un `SKILL.md`; [DP-607](../tickets/DP-607-optional-sdk-mcp-skill.md) ha chiuso la decisione **NO-BUILD** per skill/SDK/MCP esterni v1. Le skill owner riutilizzabili stanno fuori da DP, in `/Users/domenico/.dstack/package/skills/`. | Le skill per l'esecuzione di agenti non costituiscono norme pubbliche né diritti, pareri o reviewers autorizzati. |
+| Skills / agenti | Nel repository DP non risulta un `SKILL.md`; [DP-607](../tickets/DP-607-optional-sdk-mcp-skill.md) ha chiuso la decisione **NO-BUILD** per skill/SDK/MCP esterni v1. Le skill owner riutilizzabili sono fornite dal catalogo skill installato; il precedente archivio locale DStack non è più presente. | Le skill per l'esecuzione di agenti non costituiscono norme pubbliche né diritti, pareri o reviewers autorizzati. |
 | Rules / governance | [`AGENTS.md`](../../AGENTS.md), [`GOVERNANCE.md`](../../GOVERNANCE.md), [`PRODUCT.md`](../../PRODUCT.md), [`CONTEXT.md`](../../CONTEXT.md), [`ARCHITECTURE.md`](../../ARCHITECTURE.md), [`docs/policy/`](../policy/), [`docs/adr/`](../adr/) | AGENTS governa operatori/agenti; registro legale e policy sono vincoli interni, non informativa pubblica firmata. |
 | Operations / sicurezza | [`docs/ops/operator-runbook.md`](../ops/operator-runbook.md), [`SECURITY.md`](../../SECURITY.md), [`docs/ops/threat-model.md`](../ops/threat-model.md), [`docs/ops/retention-matrix.md`](../ops/retention-matrix.md) | Operatore incidenti MiniPC nominato a livello interno; canale pubblico e retention richiedono Q-306/DP-702. |
 | Handoff e coordinate del lavoro | [`2026-10-14-all-lanes-consolidation-receipt.md`](2026-10-14-all-lanes-consolidation-receipt.md), più mandato/README ControlCenter 297 ai percorsi esterni sopra | Stato e provenienza del lavoro, subordinati alle specifiche/ticket; nessuna pagina web o prova legale nasce dall'handoff. |
@@ -88,10 +88,10 @@ aggiornamenti reali di `HANDOFF.md`, `PLAN.md`, ricevuta e post-handoff:
 **138/138 link esistenti e 0 path mancanti** in sette file (questo
 inventario 68; ricevuta DP02 5; postconsolidamento 9; HANDOFF 46;
 operator-runbook 1; runbook OAuth 0; PLAN 9). I locator esterni nominati
-esplicitamente sono stati verificati per esistenza nel Mac Studio:
-`ControlCenter/.../297-handoff-restart-20261012/02-dichiarazioni-pubbliche.prompt.md`,
-la sua `02-dichiarazioni-pubbliche.response.md` e la directory skills
-`~/.dstack/package/skills/`. Questo prova navigabilità del checkout,
+esplicitamente furono verificati nel Mac Studio al momento dell'inventario:
+il packet e la risposta `297-handoff-restart-20261012` nel task workspace
+ControlCenter. Quel task workspace e la vecchia directory skills non sono più
+presenti su questo host. Questo prova navigabilità del checkout al momento,
 **non** semantica/approvazione delle SOP, autorizzazione delle Skills,
 link pubblici HTTP, dati reali, CI PR, endpoint MiniPC o retention.
 I file route `metodo`, `correzioni`, `dati`, `progetto` sono presenti;
@@ -125,9 +125,10 @@ HANDOFF 49, PLAN 10, ricevuta di execution 5, postconsolidamento 12,
 operator-runbook 1, runbook OIDC 0). È un controllo di esistenza dei path,
 non un HTTP 200 o un'approvazione. I locator del mandato
 e della risposta `02-dichiarazioni-pubbliche` nel packet ControlCenter 297
-esistono e restano un riferimento esterno, non un'approvazione della release.
+furono verificati al momento dell'inventario; il task workspace non è più
+presente su questo host e non costituisce un'approvazione della release.
 Le directory canoniche SOP (`docs/ops/`), Skills owner
-(`~/.dstack/package/skills/`), Rules (`AGENTS.md`, `PRODUCT.md`, policy e ADR)
+(catalogo skill installato), Rules (`AGENTS.md`, `PRODUCT.md`, policy e ADR)
 e Operations (operator-runbook, threat model, retention) continuano ad avere
 ruoli distinti e nessuna fornisce di per sé diritti o consenso.
 

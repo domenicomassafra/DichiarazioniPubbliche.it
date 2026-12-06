@@ -415,10 +415,10 @@ I ticket originali e `PLAN.md` governano i criteri di acceptance.
 - Source canonica Mac Studio: `/Users/domenico/Code/DichiarazioniPubbliche.it`,
   main remoto iniziale ed effettivo letto nella ripresa
   `33b4590e37a06b0ee31ceb1a2c4ef6ae4f7296fe`.
-- Integratore esistente: `/Users/domenico/Code/DP-20261014-all-lanes-integrator`,
-  `integrate/dp-20261014-all-lanes` basato su `15fee6c2aa490743f59ff36504efd672b3197a35`,
-  contenente gli undici merge delle lane precedenti. Le corsie storiche non
-  sono state ricostruite, né i due checkout utili eliminati.
+- Integratore al checkpoint: worktree storico `DP-20261014-all-lanes-integrator`,
+  branch `integrate/dp-20261014-all-lanes`, basato su
+  `15fee6c2aa490743f59ff36504efd672b3197a35` con undici merge precedenti.
+  Il worktree è assente; le corsie storiche non sono state ricostruite.
 - Quattro worker **reali** sotto CoS run
   `15fd2ced-d33d-4160-a58a-bf685202ff54`: `worker-1` DP-514 e poi DP-512;
   `worker-2` DP-409 e poi DP-315; `worker-3` DP-429 e poi DP-410;
@@ -583,10 +583,9 @@ VoiceOver/device fisico, test PostgreSQL MiniPC non disposable, HTTP/CDN
 revocation, billing EUR/invoice/FX/quote o preview manuale. La release resta
 **NO-GO**. I ticket `IN PROGRESS` restano tali e il programma non è concluso.
 
-Il documento locale di raccordo ControlCenter della lane è
-`/Users/domenico/ControlCenter/src/controlcenter-ops/tasks/20260929-main-release-closure/297-handoff-restart-20261012/02-dichiarazioni-pubbliche.response.md`;
-il repository Ops è condiviso con altre lane e richiede una propria lease
-esclusiva per commit e `origin/main`.
+Il raccordo ControlCenter della lane era nel task workspace
+`297-handoff-restart-20261012`, ora assente. Il repository Ops condiviso
+richiedeva una lease esclusiva per commit e `origin/main`.
 
 ## LANE 02 · WAVE 001 · 2026-10-15 08:02 CEST (+02:00) · BLOCKED / WAIT_OWNER
 
@@ -636,7 +635,7 @@ Il coordinatore ha letto contratti home/shared/repo, fonti canoniche,
 ticket e receipt della lane. Ha verificato `main...HEAD`, hash del
 diff `509719de706d10885e7a93b39e02b0a13fc717d9ba65ab18674aca7270f63032`,
 overlay tracked/untracked **vuoto**, e condotto i due assi locali della
-skill `~/.codex/skills/code-review/SKILL.md`: **Standards** sui seam
+skill `pr` dal catalogo skill installato: **Standards** sui seam
 Python letti e invarianti fail-closed; **Spec** sul crosswalk AC e sui
 receipt esistenti. Scope effettivamente ispezionato: elenco/statistica
 del diff `main...HEAD` (**162 file, +18.181/−221**), diff sorgente
@@ -649,8 +648,8 @@ indipendente sull'intero diff** da rivendicare.
 
 ### Git, PR, CI, pin e verifiche
 
-- Integratore esistente `/Users/domenico/Code/DP-20261014-all-lanes-integrator`,
-  `integrate/dp-20261014-all-lanes`; HEAD e remoto al checkpoint
+- Integratore storico `DP-20261014-all-lanes-integrator`, worktree non più
+  presente su questo host, branch `integrate/dp-20261014-all-lanes`; HEAD e remoto al checkpoint
   **`576472b384647e2c300f1d19eb11378ce42844d7`**, avanzato
   esclusivamente da `8ebb12e` per `PLAN.md` documentale, non per nuovi
   sorgenti. Canonical `/Users/domenico/Code/DichiarazioniPubbliche.it`
@@ -658,10 +657,10 @@ indipendente sull'intero diff** da rivendicare.
   `git status --porcelain=v1` vuoto; due worktree puliti, zero stash,
   11 merge storici preservati. Nessuna nuova versione installata.
 - `python3 tools/check_repository_contract.py` **PASS**;
-  `git diff --check main...HEAD` **PASS**;
-  `python3 ~/.dstack/scripts/verify_main_delivery.py --repo
-  /Users/domenico/Code/DP-20261014-all-lanes-integrator --review-check`
-  **REMOTE_BRANCH_SAVED** sullo SHA sopra, **PR_CI_MANUAL=NOT_VERIFIED**.
+  `git diff --check main...HEAD` **PASS**. Il vecchio
+  `verify_main_delivery.py --review-check` puntava a worktree e script DStack
+  rimossi; non è ripetibile qui. **REMOTE_BRANCH_SAVED** sullo SHA sopra,
+  **PR_CI_MANUAL=NOT_VERIFIED**.
   Nessuna suite Python o web ripetuta, dato che nessun codice/runtime
   è cambiato in questa wave; 3674/3674 full rimane prova storica sul
   diverso sigillo `db03d51`.
@@ -748,7 +747,7 @@ AC complete originali aggiuntive = 0**. Preflight rimane **NO-GO/49**
 
 ### Review, codice e delivery
 
-Review locale `code-review` sui due assi Standards/Spec:
+Review locale con la skill `pr` sui due assi Standards/Spec:
 `git diff 3e906674b5e195fb88fe8a8a7a469fd1bc0ea91c..25c94d145f5d813bde76bdf51851ebf3b37453ab`,
 hash SHA-256 del diff
 `bf84b4c8c8ace3651a20056c861e3553f4e022fbe2597601f988e3953fb34a24`.
@@ -790,10 +789,9 @@ Non trasferire PASS storico 3674/3674 da
 `db03d51` al nuovo codice. Se fallisce DP-238, conservare i failure
 esatti e non convertire retest mirato in PASS generale.
 
-Sorgente integratore Mac Studio:
-`/Users/domenico/Code/DP-20261014-all-lanes-integrator`, branch
-`integrate/dp-20261014-all-lanes`; commit source coorte e
-`refs/heads/integrate/dp-20261014-all-lanes` remoto verificati identici
+Sorgente integratore al checkpoint: worktree rimosso
+`DP-20261014-all-lanes-integrator`, branch `integrate/dp-20261014-all-lanes`;
+commit e ref remota coincidevano su
 `25c94d145f5d813bde76bdf51851ebf3b37453ab`.
 Main canonica locale e remoto
 `33b4590e37a06b0ee31ceb1a2c4ef6ae4f7296fe`, non toccata;
@@ -843,10 +841,9 @@ review locale sull'intero range, paginazione threads GitHub,
 
 ### Risposta di trasporto e prossima azione
 
-Il coordinatore aggiorna `PLAN.md` Active workflow e la presente
-ricevuta prodotto; questa **sezione completa di continuazione** è la
-risposta univoca da copiare nel file
-`/Users/domenico/ControlCenter/src/controlcenter-ops/tasks/20260929-main-release-closure/310-prompt-to-prompt-20261015/02-WAVE-001-COS.response.md`.
+Il coordinatore aggiorna `PLAN.md` Active workflow e questa ricevuta.
+La **sezione completa di continuazione** apparteneva al packet
+`310-prompt-to-prompt-20261015` nel task workspace ControlCenter, ora assente.
 Il repository Ops condiviso presenta WIP di altre lane: la copia locale
 si produce senza toccare index/ref Ops e resta **PENDING_CORE07_OPS_LEASE**
 per commit/push/readback Ops da parte dell'unico writer Core07. Non

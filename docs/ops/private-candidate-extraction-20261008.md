@@ -7,6 +7,12 @@ certified DP-211 extractor. It is **not** evidence of a completed live
 provider call, source-processing permission, human attribution approval or
 legal release authorization.
 
+**Current routing note (4 December 2026):** The persisted private model-extraction
+permission remains a legacy scope label in the rights schema and tests; it does not
+select or authorize the former provider gateway. New extraction calls use CLIProxyAPI
+on the MiniPC under [DP-638](dp638-daily-machine.md); the rights check remains an
+independent authorization gate.
+
 tools/extract_research_candidates.py provides read-only preflight by default.
 Its manifest binds 1–16 existing Passage IDs and hashes to persisted Content,
 exact Capture IDs, canonical URLs, source families and rights-record IDs in
