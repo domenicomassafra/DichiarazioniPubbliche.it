@@ -1,7 +1,4 @@
-"""DP-638: signed review for one pinned, low-risk written Senate opinion.
-
-Never treat a daily status or model execution as an editorial review.
-"""
+"""DP-638 pinned Senate review and daily projection."""
 from __future__ import annotations
 
 import argparse
@@ -96,14 +93,12 @@ class Record:
 def official_person_verified(
     card_title: str | None, *, surname: str, display_name: str,
 ) -> bool:
-    """Check the profile card or official sitting record for the speaker."""
     if card_title is not None:
         return surname.casefold() in card_title.casefold()
     return bool(display_name.strip()) and display_name.strip().casefold() == surname.casefold()
 
 
 def _captured_body(database_url: str | None) -> bytes | None:
-    """Return reviewed bytes before falling back to the live source."""
     if database_url is None:
         return None
     stored = CapturePipelineStore(database_url).find_capture(CONTENT_ID, CAPTURE_SHA) or {}
@@ -128,7 +123,7 @@ def read_official_speech(*, database_url: str | None = None) -> str:
     try:
         card_title: str | None = crosscheck(SENATE.did, SENATE.speaker.split()[-1])["title"]
     except ValueError as error:
-        # senato.it blocks automated reads; the official sitting record binds the speaker.
+        # The official sitting binds the speaker when senato.it blocks automation.
         require("DP468_PROFILE_HTTP_UNVERIFIED" in str(error), "PUBLIC_PERSON_NOT_FOUND")
         card_title = None
     sitting = import_senato_akoma_stenographic(
@@ -179,7 +174,7 @@ def _privacy_review(database_url: str | None, record: Record, *, prepare=False) 
         replay = store.replay_current(**binding, current_record_version=record.version)
         stale = ("PRIVACY_DECISION_RECORD_VERSION_STALE",)
         if prepare and replay.blockers in (("PRIVACY_DECISION_MISSING",), stale):
-            # Renew the review for the new record version, superseding the prior decision.
+            # Renew the new version, superseding the prior decision.
             previous = store._load_lineage(subject_ref=binding["subject_ref"], record_ref=binding["record_ref"],
                                            field_name=inputs.field_name)[-1].decision_id if replay.blockers == stale else None
             store.append_review(**binding, record_version=record.version, reviewer_ref=ACTOR,
@@ -263,7 +258,7 @@ def _rights(database_url, now, *, prepare=False):
     current = store.read_current(SUBJECT)
     if prepare and (current is None or (current.rights_status == "CLEARED" and current.expires_at
             and datetime.fromisoformat(current.expires_at) <= now)):
-        # Only prepare may create or renew CLEARED rights; disputes stay closed.
+        # Only prepare creates or renews clearance; disputes stay closed.
         current = store.record_rights(
             subject=SUBJECT, policy_version=POLICY, rights_status="CLEARED",
             rights_receipt_ref=f"CC-BY-4.0:{LICENSE_SHA}:{SENATE.quote_sha256}", permitted_uses=USES,
@@ -324,7 +319,7 @@ def _pinned_senate_dossier(database_url: str | None, authority_root: Path | None
         recorded = store.read_capture_metadata(cap.id)
         require(recorded.get("text_sha256") == cap.text_sha256, "DAILY_CAPTURE_MISMATCH")
         quote = text[SENATE.offset:SENATE.offset + SENATE.quote_length]
-        # PostgreSQL may normalize timestamps to the host timezone.
+        # PostgreSQL may normalize timestamps to host timezone.
         expected = {k: v for k, v in _row(cap, quote).items() if k != "source_published_at"}
         require(all(row.get(k) == v for k, v in expected.items()) and not row.get("verdict")
                 and str(row.get("source_published_at", ""))[:10] == SENATE.date, "DAILY_RECORD_MISMATCH")
@@ -333,7 +328,7 @@ def _pinned_senate_dossier(database_url: str | None, authority_root: Path | None
         ledger = PublicationReviewPersistenceStore(database_url)
         chain = ledger.replay_attested_chain(SENATE.statement_id, authority=authority)
         require(not chain.blockers, "REVIEW_CHAIN_BLOCKED")
-        # Chain renewed reviews after earlier events; any earlier-version challenge still holds.
+        # Chain renewals after prior events; earlier-version challenges still hold.
         earlier = tuple(e for e in chain.events if e.record_version != record.version)
         challenge = PublicStatementChallengeStore(store=store)
         versions = {e.record_version for e in earlier} | {record.version}
@@ -352,7 +347,7 @@ def _pinned_senate_dossier(database_url: str | None, authority_root: Path | None
         require(registry.read_current(SUBJECT) == rights and not held(), "REVOKED")
         return [dossier]
     except (OSError, RuntimeError, TypeError, ValueError) as error:
-        # Keep source material, credentials and command output out of errors.
+        # Keep source material and credentials out of errors.
         import sys
         reason = str(error)
         if reason in {
@@ -367,7 +362,6 @@ def _pinned_senate_dossier(database_url: str | None, authority_root: Path | None
 
 
 def project_daily_dossiers(database_url: str | None, authority_root: Path | None) -> list[dict]:
-    """Pinned Senate dossier plus eligible candidates."""
     from .daily_source_editor import project_candidates
 
     return _pinned_senate_dossier(database_url, authority_root) + project_candidates(
