@@ -251,10 +251,9 @@ does not substitute for a MiniPC receipt; without it, the runtime claim stays
 A live provider/ASR/evidence step without a configured credential is `BLOCKED` — never
 swap in a different provider or fabricate a receipt to make it green.
 
-### 3.4 Known external blockers (tracked, not hidden)
+### 3.4 Current route and release gates
 
-- `DP-201` — official OmniRoute tiered claim-extraction path;
-- `DP-204` — live remote-ASR receipt requires a configured provider credential.
+The former DP-201 provider-gateway prerequisite was retired by owner decision on 4 December 2026. DP-204 remains `BLOCKED`: Groq remote ASR is excluded, and no remote-ASR provider or paid fallback is approved. Internal transcription uses local Whisper MLX on the Studio, one file at a time. The current claim-extraction route and its loopback/model constraints are documented in [the DP-638 daily-machine contract](../ops/dp638-daily-machine.md). The end-to-end public v3 consumer, correction, rollback and HTTPS/CDN readback gate remains [issue #98](https://github.com/domenicomassafra/DichiarazioniPubbliche.it/issues/98); check GitHub for its current status before treating a release as ready.
 
 **Failure ownership:** a projection that fails closed, or a provider that returns
 `BLOCKED`, is working as designed. Do not "fix" it by weakening a gate.

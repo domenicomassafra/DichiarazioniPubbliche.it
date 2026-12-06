@@ -77,7 +77,7 @@ Guardrail:
 
 ## Cache
 
-Root runtime privato:
+Root runtime privato sul MiniPC:
 
 ~/.local/share/dichiarazioni-pubbliche/evidence/
 

@@ -120,9 +120,9 @@ readback or authorized alternative and full merge gates.
 
 ## Response transport
 
-The updated continuation is mirrored into the **existing** local
-`/Users/domenico/ControlCenter/src/controlcenter-ops/tasks/20260929-main-release-closure/310-prompt-to-prompt-20261015/02-WAVE-001-COS.response.md`
-after final checks. This shared Ops repository belongs to Core07 for
+The updated continuation was mirrored into the **then-existing** local
+ControlCenter task workspace `310-prompt-to-prompt-20261015`. That original
+directory is no longer present on this host. This shared Ops repository belongs to Core07 for
 exclusive Git index/ref/commit/push: a local file update is permitted
 within its owned response path, but **Ops Git publication remains
 PENDING_CORE07_OPS_LEASE**. No force or bulk stage of foreign WIP.

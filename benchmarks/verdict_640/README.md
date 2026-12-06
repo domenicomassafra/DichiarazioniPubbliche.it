@@ -44,10 +44,11 @@ corpus non vengono consegnati all'adapter durante il test.
 ```sh
 python3 benchmarks/verdict_640/runner.py --command 'python3 /path/to/adapter.py'
 python3 benchmarks/verdict_640/runner.py --endpoint http://127.0.0.1:8000/verdict
-secret env OMNIROUTE_API_KEY -- python3 benchmarks/verdict_640/runner.py --baseline
 ```
 
-La baseline usa un solo modello OpenAI-compatible attraverso OmniRoute sul MiniPC
-(nessuna chiave di provider), senza capacità di ricerca in diretta. La misura
-include risposte sbagliate, fallimenti/timeout (colonna `ERRORE`), tempi e
-chiamate per ciascun caso; non certifica l'idoneità alla pubblicazione.
+The historical `--baseline` adapter was tied to a retired provider gateway and is
+not a current runnable baseline. Do not configure a replacement credential or
+invoke that mode. A live baseline requires a separately verified adapter for the
+approved CLIProxyAPI route; until that exists, use the fixture-backed local
+command and endpoint modes only. The measure includes wrong answers, failures/timeouts
+(`ERRORE`), latency and calls per case; it does not certify publication eligibility.

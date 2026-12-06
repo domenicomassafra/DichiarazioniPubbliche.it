@@ -45,7 +45,7 @@ cannot assert parity with an external GitHub/origin repository.
 ### Secret-scanner review
 
 A redacted `gitleaks --no-git` scan reports 15 `generic-api-key` candidates, all attached
-to 64-character hexadecimal `receipt_key` / `lifeos_receipt_key` fields in the historical
+to 64-character hexadecimal receipt-identifier fields in the historical
 Raffagiulians content-audit receipt set (14 tracked occurrences plus one ignored raw
 receipt). The repository scan did not identify provider credential field names in those
 findings. They are therefore recorded as receipt-identifier false-positive candidates,
@@ -169,7 +169,7 @@ Ticket-file statuses at audit time:
 - **4 BLOCKED**;
 - **24 FUTURE**.
 
-The four explicit external blockers are DP-201..DP-204 (official OmniRoute governed
+The four explicit external blockers are DP-201..DP-204 (the former provider-gateway
 claim-extraction path and live remote-ASR credential/canary chain). They must remain
 blocked rather than be hidden with a fallback.
 

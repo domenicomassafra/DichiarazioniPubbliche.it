@@ -2,6 +2,12 @@
 
 Data: 2026-09-21.
 
+**Current route note (4 December 2026):** The former OmniRoute gateway is retired.
+Claim extraction uses the CLIProxyAPI loopback route on the MiniPC under DP-638;
+internal transcription uses local Whisper MLX on the Studio, one file at a time.
+The provider-routing design below is historical where it names the former gateway
+or remote Groq ASR.
+
 ## Premessa
 
 Il MiniPC può essere il backend iniziale.
@@ -23,9 +29,9 @@ Sul MiniPC:
 - API;
 - source scheduler;
 - job queue;
-- OmniRoute;
+- CLIProxyAPI (loopback-only claim-extraction route);
 - lightweight workers;
-- local ASR fallback;
+- local Whisper MLX transcription on the Studio;
 - canonical transcript e data store.
 
 Il sito pubblico serve quasi esclusivamente dati precomputati.
@@ -43,7 +49,7 @@ Esporre soltanto:
 Non esporre:
 
 - PostgreSQL;
-- OmniRoute admin o runtime ports;
+- provider-gateway admin or runtime ports;
 - worker endpoints;
 - object-store private internals.
 
@@ -275,13 +281,9 @@ Usare per:
 
 ### Multi-provider
 
-OmniRoute deve poter distribuire per:
-
-- quota;
-- health;
-- prezzo;
-- capability;
-- accuracy class.
+Il disegno storico OmniRoute distribuiva per quota, health, prezzo, capability e
+accuracy class. Quel gateway è ritirato; la route attuale è CLIProxyAPI su loopback.
+Qualunque futura distribuzione multi-provider richiede una nuova decisione owner.
 
 La resilienza arriva da provider diversity, non dal moltiplicare account per aggirare limiti.
 

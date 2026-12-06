@@ -4,6 +4,11 @@
 **Mode:** local read-only validator; zero provider requests, zero credentials, zero
 install/upgrade, zero database/service mutations. This document does not close DP-201.
 
+**Current disposition (4 December 2026):** This is a historical preflight of the former
+provider gateway. The gateway was retired by owner decision; current extraction uses
+CLIProxyAPI on the MiniPC under [DP-638](dp638-daily-machine.md). The commands and
+provider observations below describe only this earlier read-only preflight.
+
 ## Observed external blocker, sanitized
 
 The historically recorded meaningful DP-201 canary against official OmniRoute

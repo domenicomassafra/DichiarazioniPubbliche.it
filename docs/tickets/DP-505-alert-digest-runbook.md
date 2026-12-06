@@ -4,6 +4,11 @@ Status: DONE
 Milestone: M5
 Depends on: DP-504
 
+**Current route note (4 December 2026):** The PAGE/NO_PAGE receipts below preserve
+historical OmniRoute/Groq reason codes. OmniRoute is retired and Groq remote ASR is
+excluded; do not configure those legacy credentials. Current claim extraction uses
+DP-638's CLIProxyAPI route, and remote ASR remains blocked.
+
 ## Outcome
 
 Turn health data into bounded, deduplicated operator actions with explicit escalation and forbidden-remedy guidance.

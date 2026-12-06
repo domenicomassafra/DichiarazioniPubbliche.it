@@ -883,8 +883,8 @@ DP-414 (Studio IA/data contract) begins after DP-112/113 and governs DP-415..419
 
 ## Research/DStack execution note
 
-The 2026-09-29 planning pass inventoried all 222 installed DStack skill entries under
-`~/.config/opencode/library/skills` and deeply reviewed the skills materially governing
+The 2026-09-29 planning pass inventoried all 222 installed DStack skill entries in the
+OpenCode skill library then in use and reviewed the skills governing
 this work, including the shared preamble, existing-repo intake, deep research,
 competitor/market research, donor semantic delta, site architecture, frontend/design
 systems, retrieval, scraping, verification, migrations, security, TDD/E2E/accessibility,

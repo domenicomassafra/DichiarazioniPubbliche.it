@@ -2,6 +2,12 @@
 
 Data: 2026-09-21.
 
+**Current disposition (4 December 2026):** This is a historical provider-routing design.
+Groq remote ASR is excluded; internal transcription uses local Whisper MLX on the
+Studio, one file at a time. The former OmniRoute gateway is retired; current claim
+extraction uses the CLIProxyAPI loopback route on the MiniPC under DP-638. Provider
+alternatives and credentials below are archival analysis, not active routing instructions.
+
 ## Perché la trascrizione è critica
 
 La pipeline di fact-checking non può trattare lo speech-to-text come fonte infallibile.
@@ -20,7 +26,8 @@ Il ContentAudit raffagiulians-bollo-2026 ha già dimostrato il problema: il prim
 
 ## Correzione terminologica
 
-Il primary STT attuale è Groq, provider di inferenza, con whisper-large-v3-turbo.
+Al momento della stesura il primary STT era Groq con whisper-large-v3-turbo; la policy
+attuale esclude Groq e usa Whisper MLX locale per la trascrizione interna.
 
 Non è Grok.
 

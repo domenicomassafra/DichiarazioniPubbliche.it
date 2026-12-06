@@ -49,9 +49,9 @@ the eventual `GO-PUBLIC` path. This ticket itself records no launch approval.
   label.
 - [`docs/29-data-provenance-security-hardening-v2.md`](../29-data-provenance-security-hardening-v2.md)
   records MiniPC hardening and zero publishable dossiers, not public launch readiness.
-- OmniRoute claim extraction and Groq ASR remain external blockers in the handoff;
-  qualified legal/privacy/rights, brand/domain/handle, M5, and release decisions are
-  also open.
+- DP-638 governs CLIProxyAPI claim extraction; Groq remote ASR is excluded. Internal
+  transcription uses local Whisper MLX. Legal/privacy/rights, brand, M5 and release
+  decisions remain open.
 - No files named `W0S`, `W0R`, or `W0O` were found in this checkout. External reports may
   be linked only by stable ID/hash and must not be treated as release evidence without
   actual read-back.

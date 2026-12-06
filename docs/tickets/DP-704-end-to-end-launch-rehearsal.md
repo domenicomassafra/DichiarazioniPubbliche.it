@@ -53,10 +53,9 @@ because a command exited zero.
 - The authoritative runtime is the MiniPC mirror at
   `/home/udodo/src/DichiarazioniPubbliche.it`; it is not a Git checkout and the Mac checkout
   is not runtime proof.
-- The latest handoff reports 190 tests, deterministic benchmark 5/5, compileall pass,
-  active source/worker/health timers, blocked OmniRoute claim parents, blocked Groq ASR
-  jobs, and zero public dossiers. These are historical/development receipts and must be
-  rerun against the candidate.
+- The latest handoff's 190 tests, benchmark 5/5 and compileall pass are historical.
+  DP-638 claim receipts remain pending; Groq remote ASR is excluded and internal
+  transcription uses local Whisper MLX. No public dossiers exist; rerun the receipts.
 - M2 has explicit provider blockers; M3 has no accepted qualified legal decisions; M4
   public schema/hosting/API contracts are not all closed; M5 has missing ticket files or
   proofs in this checkout; M6 release/CI/licensing gates are specifications, not a

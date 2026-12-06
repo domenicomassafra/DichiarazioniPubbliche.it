@@ -4,6 +4,9 @@ Status: DONE
 Milestone: M2 — Live pipeline readiness and source coverage
 Depends on: DP-114, DP-210; claim taxonomy DP-102
 
+**Current route:** This DONE ticket records the former OmniRoute implementation;
+current claim extraction uses DP-638's CLIProxyAPI loopback route.
+
 ## Problem
 
 The project needs to extract useful research structure from a large corpus without spending a full verification call on every passage or treating model output as truth.

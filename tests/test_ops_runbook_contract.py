@@ -87,6 +87,12 @@ class OperatorRunbookContractTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, self.runbook)
 
+    def test_retired_gateway_stays_blocked_and_dp505_is_done(self) -> None:
+        self.assertIn("legacy gateway route is retired", self.runbook.lower())
+        self.assertIn("do not configure a new key", self.runbook.lower())
+        self.assertIn("CLIProxyAPI", self.runbook)
+        self.assertIn("DP-505 is DONE", self.runbook)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -70,9 +70,9 @@ from the approved public projection/API and remains useful when all providers ar
 
 ### Public route and rendering
 
-The existing `/record/<person>/` route is a demo/baseline alias. DP-105 and DP-401 are
-complete; preserve safe legacy links until DP-422 performs the canonical route cutover so
-this ticket does not create duplicate public records or ad-hoc redirects.
+The `/record/<person>/` route is a compatibility alias. DP-105/401 are complete;
+DP-422 owns redirect/removal acceptance. Keep the alias for older links without
+duplicate public records or ad-hoc redirects.
 
 The canonical route is `/persone/{slug-or-id}/` with deterministic identifier mapping.
 The route renders:

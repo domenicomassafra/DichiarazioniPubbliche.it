@@ -1,6 +1,12 @@
-# Runtime Scheduler + OmniRoute Canary
+# Runtime Scheduler + Historical OmniRoute Canary
 
 Data: 2026-09-22.
+
+**Current disposition (4 December 2026):** This file records a historical canary for
+the former OmniRoute gateway, now retired. Claim extraction uses the CLIProxyAPI
+loopback route on the MiniPC under DP-638. Groq remote ASR is excluded; internal
+transcription uses local Whisper MLX on the Studio, one file at a time. The service
+and canary commands below are historical evidence and must not be replayed.
 
 ## OmniRoute claim-extraction canary
 
@@ -57,7 +63,7 @@ Il timer può girare ogni 5 minuti perché il daemon decide autonomamente quali 
 
 ## Config runtime
 
-Il service può leggere:
+Sul MiniPC runtime host, il service può leggere:
 
 `~/.config/dichiarazioni-pubbliche/runtime.env`
 

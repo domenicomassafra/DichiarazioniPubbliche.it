@@ -115,7 +115,7 @@ Per il Reel raffagiulians:
 - receipts conservati;
 - hash conservati.
 
-I due item LifeOS interessati sono passati da circa 45 MB complessivi di media a circa 36 KB di metadata e transcript.
+I due item del sistema legacy LifeOS interessati sono passati da circa 45 MB complessivi di media a circa 36 KB di metadata e transcript.
 
 Una copia persistente del transcript necessario al progetto è ora anche
 conservata nel runtime Dichiarazioni Pubbliche del MiniPC:

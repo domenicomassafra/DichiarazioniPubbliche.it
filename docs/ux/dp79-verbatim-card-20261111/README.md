@@ -29,7 +29,7 @@ Non-vacuity was proven by mutation: changing the component's text node to
 `card changed the approved bytes` (`actual` = tampered bytes, `expected` =
 approved bytes). The mutation was reverted and is not part of this change.
 
-## Local receipt (`~/Code/.worktrees/DichiarazioniPubbliche.it-79`, MateBook)
+## Local receipt (historical worktree `DichiarazioniPubbliche.it-79`, MateBook; worktree removed)
 
 ```
 node --experimental-strip-types scripts/check-dp436-verbatim-card-parity.mjs

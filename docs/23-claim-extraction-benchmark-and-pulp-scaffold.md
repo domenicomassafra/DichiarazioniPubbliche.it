@@ -2,6 +2,11 @@
 
 Data: 2026-09-22.
 
+**Current disposition (4 December 2026):** This benchmark's live-provider observations
+refer to the former OmniRoute gateway, which is retired. Current claim-extraction proof
+must use the CLIProxyAPI loopback route under DP-638. Do not replay the old canary or
+treat its diagnostic receipt as a current provider baseline.
+
 ## 1. Benchmark Giuliani: harness pronto, run live bloccato
 
 Implementazione:

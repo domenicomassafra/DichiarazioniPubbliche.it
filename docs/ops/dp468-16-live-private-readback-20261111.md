@@ -1,5 +1,10 @@
 # DP-468 — Real private readback of the 16 selected Senato interventions
 
+**Current route note (4 December 2026):** This 11 November readback predates the owner
+retirement of the former provider gateway. It proves only the private Capture/rights
+readback described below; current model-execution receipts must come from the approved
+CLIProxyAPI route in [DP-638](dp638-daily-machine.md).
+
 On 11 November 2026, the existing MiniPC
 `tools/dp331_senato_private_speech_readback.py` ran through a user systemd
 transient unit with the installed runtime `EnvironmentFile`. It read the

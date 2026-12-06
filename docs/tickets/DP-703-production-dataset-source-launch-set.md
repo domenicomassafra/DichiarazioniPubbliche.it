@@ -9,8 +9,8 @@ Launch state: BLOCKED until a bounded source set, rights/privacy disposition, pr
 
 The project has source-discovery, transcript, queue, evidence, verification, and
 projection primitives, but it does not yet have an owner-approved production launch set.
-The current registry contains a working YouTube/Pulp path and an example social source;
-the live MiniPC baseline has blocked claim/ASR work and zero public dossiers. It would be
+The registry contains a working YouTube/Pulp path and an example social source;
+the MiniPC baseline has blocked claim/ASR work and zero public dossiers. It would be
 unsafe to treat every configured source, every fixture, or every provider result as a
 public dataset.
 
@@ -188,11 +188,11 @@ The rollback receipt is required before a launch snapshot can be called releasab
 
 | ID | Blocker | Exact unblock action | Evidence required | Owner/state |
 |---|---|---|---|---|
-| B-703-01 | M2 live provider path is blocked | Resolve DP-201, DP-202, and DP-203 on the approved official path, or explicitly hold/exclude every affected source with owner-approved safe behavior. | Meaningful canary, one-parent/benchmark receipt, bounded fan-out receipt, cost and quality thresholds. | Maintainer/provider owner; `EXTERNAL` |
-| B-703-02 | Remote-ASR capability is blocked | Configure the approved credential outside Git and complete DP-204, or classify ASR-dependent sources `HELD`/`EXCLUDED`. | Live ASR receipt, cost metadata, fallback and sensitive-token hold proof. | Runtime owner; `EXTERNAL` |
-| B-703-03 | No approved source set exists | Select a bounded set using the manifest, run rights/privacy review, and record included/held/excluded reasons. If fewer than three source families are proposed, keep the gate blocked until the canonical M2 exit criterion is explicitly changed by the owner. | Signed launch-set decision, at-least-three-family coverage, owner/reviewer acceptance. | Product owner; `PENDING-OWNER` |
+| B-703-01 | M2 live provider path is blocked | Use DP-638 CLIProxyAPI and close DP-202/203 evidence, or hold/exclude affected sources. DP-201's gateway is retired. | Authenticated route, benchmark, fan-out, cost and quality receipts. | Maintainer/provider owner; `EXTERNAL` |
+| B-703-02 | Remote-ASR capability is blocked | Groq is excluded; no remote provider or paid fallback is approved. Use local Whisper MLX; keep ASR-dependent sources `HELD`/`EXCLUDED` until transcripts and rights pass. | Local transcript provenance, cost and sensitive-token hold proof. | Runtime owner; `EXTERNAL` |
+| B-703-03 | No approved source set exists | Select a bounded set, complete rights/privacy review, and record included/held/excluded reasons. Fewer than three families keeps the gate blocked unless the owner changes the M2 criterion. | Signed source-set decision, three-family coverage, owner/reviewer acceptance. | Product owner; `PENDING-OWNER` |
 | B-703-04 | Source terms/rights are unresolved | Complete DP-603 inventory and DP-305/DP-307 source-specific disposition for every included source. | Exact terms/license evidence, attribution, excerpt permission, retention and takedown decision. | Owner/counsel; `EXTERNAL` |
-| B-703-05 | Privacy/public-interest decisions are unresolved | Close DP-304 field/relevance/retention decisions and run projection leak tests. | Field matrix, relevance record, rights workflow, MiniPC private/public read-back. | Privacy owner; `EXTERNAL` |
+| B-703-05 | Privacy/public-interest decisions are unresolved | Close DP-304 field, relevance and retention decisions; run projection leak tests. | Field matrix, rights workflow and MiniPC private/public read-back. | Privacy owner; `EXTERNAL` |
 | B-703-06 | Public method/disclosure is incomplete | Approve method, AI/provider, limitations, correction, contact, and source-attribution copy against the actual snapshot. | Versioned copy and accepted decision IDs. | Product/editorial owner; `PENDING-OWNER` |
 | B-703-07 | Snapshot/rollback is unproven | Build a candidate snapshot, regenerate projection, simulate hold/correction, and restore the prior snapshot with a receipt. | Before/after hashes, file list, restore/read-back, operator sign-off. | Maintainer/operator; `BLOCKED` |
 | B-703-08 | W0S/W0R/W0O evidence is absent or unlinked | Locate external milestone reports, record stable IDs/hashes and supported claims, or classify the gap `PENDING-OWNER`. | Evidence index and owner disposition. | Coordinator/product owner; `PENDING-OWNER` |
@@ -207,8 +207,8 @@ The rollback receipt is required before a launch snapshot can be called releasab
   verification, review, and projection contracts or remains explicitly held. Fewer
   families leave the ticket `BLOCKED` until the canonical M2 exit criterion is changed
   by the owner.
-- [x] **AC-703.3 — Provider honesty:** A blocked OmniRoute route, missing Groq
-  credential, source access restriction, or budget cap produces the documented
+- [x] **AC-703.3 — Provider honesty:** Retired gateway, excluded Groq ASR, source
+  restriction or budget cap produces the documented
   `BLOCKED`/`HELD` state and no fabricated claim, finding, or public dossier.
 - [ ] **AC-703.4 — Rights/privacy:** DP-603, DP-304, DP-305, and accepted M3 decisions
   cover every included source and public field; unresolved rows cannot be marked included.

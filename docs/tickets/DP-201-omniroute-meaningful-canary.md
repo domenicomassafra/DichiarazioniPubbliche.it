@@ -1,8 +1,14 @@
-# DP-201 — Official OmniRoute meaningful canary and cost gate
+# DP-201 — Historical OmniRoute meaningful canary and cost gate (retired)
 
 Status: BLOCKED  
 Milestone: M2  
-Blocked by: official OmniRoute tiered route completing correctly
+Blocked by: retired OmniRoute route; no longer executable
+
+**Current disposition (4 December 2026):** The owner retired the OmniRoute gateway.
+This ticket's original live-canary acceptance is superseded and authorizes no provider
+call. Current claim extraction must use the CLIProxyAPI loopback route on the MiniPC
+under DP-638. The recorded `BLOCKED` status remains the historical disposition of this
+former route.
 
 ## Problem
 

@@ -107,9 +107,9 @@ authenticated real source versions, budget/PG and real MiniPC/operator
 acceptance. Nothing in these patches supplies it.
 
 Canonical product answer is this file plus PLAN's current lane
-checkpoint. Append this exact file to the existing ControlCenter
-local `02-WAVE-001-COS.response.md` under
-`/Users/domenico/ControlCenter/src/controlcenter-ops/tasks/20260929-main-release-closure/310-prompt-to-prompt-20261015/`,
-preserving its preceding two receipts. Ops Git index/ref remains
+checkpoint. The original instruction was to append this exact file to the
+ControlCenter response packet in task workspace `310-prompt-to-prompt-20261015`,
+preserving its preceding two receipts. That local directory is no longer
+present on this host. Ops Git index/ref remains
 **PENDING_CORE07_OPS_LEASE**; do not stage/commit/push shared Ops
 without the corresponding single-writer lease.

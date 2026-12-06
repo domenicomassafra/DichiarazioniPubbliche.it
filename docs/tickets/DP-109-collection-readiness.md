@@ -49,5 +49,9 @@ name their exact next action and must not imply downstream child work can run.
 - The current report remains fail-closed for the real external provider blockers:
   missing/failed claim-extraction capability and remote-ASR capability are not promoted
   to READY merely because deterministic repository tests pass.
+- Current owner policy retires the former claim-extraction gateway and excludes Groq
+  remote ASR. Claim-extraction proof must use DP-638's CLIProxyAPI route; internal
+  transcription uses local Whisper MLX on the Studio, one file at a time. DP-204 remains
+  the blocked remote-ASR ticket until an owner-approved route exists.
 - No provider, network, database-write, or production-queue action is required by this
   command; its result is a governed readiness report, exactly as scoped by this ticket.

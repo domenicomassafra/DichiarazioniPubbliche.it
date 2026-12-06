@@ -2,6 +2,9 @@
 
 Data audit: 2026-09-21.
 
+I riferimenti a LifeOS e WatchThis in questo audit identificano i sistemi di
+acquisizione storici usati per il caso; non indicano dipendenze operative attuali.
+
 Questo è il primo test end-to-end del progetto su un intero contenuto politico
 lungo, invece che su singole fixture isolate.
 
