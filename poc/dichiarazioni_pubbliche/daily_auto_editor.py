@@ -315,7 +315,7 @@ def prepare(database_url: str | None, authority_root: Path) -> None:
 
 def _pinned_senate_dossier(database_url: str | None, authority_root: Path | None) -> list[dict]:
     if authority_root is None or not (authority_root / "credentials" / f"{ACTOR}.json").is_file():
-        return []
+        raise ValueError("DP_AUTO_REVIEWER_CREDENTIAL_MISSING")
     store = DailyStore(database_url)
     row = store.read_statement(SENATE.statement_id)
     if not row:
@@ -360,8 +360,15 @@ def _pinned_senate_dossier(database_url: str | None, authority_root: Path | None
         # Do not log source material, credentials or command output from a failed read.
         import sys
         reason = str(error)
-        print(reason if reason.startswith("DP_AUTO_") else type(error).__name__, file=sys.stderr)
-        return []
+        if reason in {
+            "DP_AUTO_RIGHTS_NOT_CURRENT", "DP_AUTO_CHALLENGE_HOLD",
+            "DP_AUTO_PRIVACY_NOT_CURRENT", "DP_AUTO_PRIVACY_HOLD",
+            "DP_AUTO_RISK_HOLD", "DP_AUTO_SAFETY_HOLD",
+        }:
+            print(reason, file=sys.stderr)
+            return []
+        reason = reason if reason.startswith("DP_AUTO_") else type(error).__name__
+        raise RuntimeError(f"DP_AUTO_SENATE_DOSSIER_FAILED: {reason}") from None
 
 
 def project_daily_dossiers(database_url: str | None, authority_root: Path | None) -> list[dict]:

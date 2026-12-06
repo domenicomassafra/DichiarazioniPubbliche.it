@@ -123,7 +123,7 @@ class DailyAutoEditorTests(unittest.TestCase):
                     editor._rights('postgresql://unused', self.now, prepare=True)
                 store.record_rights.assert_not_called()
 
-    def _pinned(self, earlier_events, holds=()):
+    def _pinned(self, earlier_events, holds=(), blockers=(), rights_error=None):
         from types import SimpleNamespace
         from unittest import mock
         from dichiarazioni_pubbliche import daily_auto_editor as editor
@@ -137,7 +137,7 @@ class DailyAutoEditorTests(unittest.TestCase):
                 pass
 
             def replay_attested_chain(self, record_id, authority):
-                return SimpleNamespace(events=chain['events'], blockers=(), authority_verified=True)
+                return SimpleNamespace(events=chain['events'], blockers=blockers, authority_verified=True)
 
             def append_attested_event(self, event, **kwargs):
                 appended.append(event)
@@ -146,13 +146,16 @@ class DailyAutoEditorTests(unittest.TestCase):
         challenge = mock.Mock()
         challenge.current_hold.side_effect = lambda statement, version: version in holds
         registry = mock.Mock(**{'read_current.return_value': rights})
+        rights_check = mock.Mock(return_value=(registry, rights))
+        if rights_error is not None:
+            rights_check.side_effect = rights_error
         with mock.patch.object(editor, 'SENATE', self.profile):
             row = editor._row(cap, self.row.quote)
             daily = mock.Mock(**{'read_statement.return_value': row,
                                  'read_capture_metadata.return_value': {'text_sha256': 'sha'}})
             with mock.patch.multiple(
                 editor, DailyStore=mock.Mock(return_value=daily),
-                _rights=mock.Mock(return_value=(registry, rights)),
+                _rights=rights_check,
                 read_official_speech=mock.Mock(return_value=self.text),
                 _capture=mock.Mock(return_value=cap), _privacy_review=mock.Mock(),
                 PublicStatementChallengeStore=mock.Mock(return_value=challenge),
@@ -174,6 +177,44 @@ class DailyAutoEditorTests(unittest.TestCase):
         dossiers, appended = self._pinned([old], holds={old.record_version})
         self.assertEqual(dossiers, [])
         self.assertEqual(appended, [])
+
+    def test_pinned_senate_source_failure_fails_the_projection(self):
+        from unittest import mock
+        from dichiarazioni_pubbliche import daily_auto_editor as editor
+        daily = mock.Mock(**{'read_statement.return_value': {'id': SENATE.statement_id}})
+        with mock.patch.multiple(
+            editor, DailyStore=mock.Mock(return_value=daily),
+            _rights=mock.Mock(return_value=(mock.Mock(), mock.Mock())),
+            read_official_speech=mock.Mock(side_effect=OSError('Senato unreachable')),
+        ):
+            with self.assertRaisesRegex(RuntimeError, 'DP_AUTO_SENATE_DOSSIER_FAILED: OSError'):
+                editor._pinned_senate_dossier(None, self.authority_root)
+
+    def test_missing_reviewer_credential_fails_the_pinned_projection(self):
+        from dichiarazioni_pubbliche import daily_auto_editor as editor
+        with TemporaryDirectory() as empty:
+            with self.assertRaisesRegex(ValueError, 'DP_AUTO_REVIEWER_CREDENTIAL_MISSING'):
+                editor._pinned_senate_dossier(None, Path(empty))
+
+    def test_missing_pinned_statement_is_a_legitimate_empty_dossier(self):
+        from unittest import mock
+        from dichiarazioni_pubbliche import daily_auto_editor as editor
+        daily = mock.Mock(**{'read_statement.return_value': None})
+        with mock.patch.object(editor, 'DailyStore', return_value=daily):
+            self.assertEqual(editor._pinned_senate_dossier(None, self.authority_root), [])
+
+    def test_expired_rights_keep_the_pinned_dossier_out_without_failing_export(self):
+        dossiers, appended = self._pinned(
+            [], rights_error=ValueError('DP_AUTO_RIGHTS_NOT_CURRENT'),
+        )
+        self.assertEqual(dossiers, [])
+        self.assertEqual(appended, [])
+
+    def test_broken_review_chain_fails_the_pinned_projection(self):
+        with self.assertRaisesRegex(
+            RuntimeError, 'DP_AUTO_SENATE_DOSSIER_FAILED: DP_AUTO_REVIEW_CHAIN_BLOCKED',
+        ):
+            self._pinned([], blockers=('invalid chain',))
 
     def test_export_does_not_write_the_bundle_when_the_daily_projection_fails(self):
         import sys
