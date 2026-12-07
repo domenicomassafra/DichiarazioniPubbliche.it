@@ -92,7 +92,8 @@ DailyStore espone letture esplicite:
   cambiare citazione, offset o cattura originale. Dopo la migrazione
   20261207-add-daily-statement-source-hold.sql, usare
   hold_statement_for_source_change con cattura e testo dal normale load_capture:
-  richiede una cattura successiva della stessa fonte e la citazione assente.
+  richiede una cattura successiva della stessa fonte, con lo stesso parser
+  del testo visibile e la citazione assente. Un estratto non basta.
   Oppure usare hold_statement_for_source_loss con l'ID dell'evento BODY_LOST
   della cattura originale già in quarantena. Senza prova o fuori da CANDIDATE
   non cambia alcuna riga; una ripetizione non modifica il motivo registrato.

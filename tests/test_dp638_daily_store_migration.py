@@ -68,7 +68,7 @@ class DailySourceHoldPostgresTests(unittest.TestCase):
                    ('content-other','source-1','https://example.org/other','Due');
         """)
 
-    def _capture(self, label, digest, text, *, observed, other=False):
+    def _capture(self, label, digest, text, *, observed, other=False, parser="STDLIB_VISIBLE_TEXT"):
         capture = fixtures.daily_capture_record(
             id=f"daily-{label}", content_capture_id=f"capture-{label}",
             content_id="content-other" if other else "content-1",
@@ -79,13 +79,14 @@ class DailySourceHoldPostgresTests(unittest.TestCase):
         self.store.run("""
             INSERT INTO content_capture (
                 id,content_id,observed_at,final_url,media_type,content_sha256,body_ref,
-                retrieval_method,retrieval_version,status,rights_status,retention_class
+                retrieval_method,retrieval_version,status,rights_status,retention_class,
+                parser_method,parser_version
             ) VALUES (
                 :'id',:'content',:'observed',:'url','text/html',:'sha','test-body',
-                'SAFE_HTTP','fixture','CAPTURED','CLEARED','DURABLE_PRIVATE'
+                'SAFE_HTTP','fixture','CAPTURED','CLEARED','DURABLE_PRIVATE',:'parser','v1'
             );
         """, id=capture.content_capture_id, content=capture.content_id,
-            observed=observed, url=capture.url, sha=capture.content_sha256)
+            observed=observed, url=capture.url, sha=capture.content_sha256, parser=parser)
         self.assertTrue(self.store.save_capture(
             capture, captured_text=text, source_use_guard=fixtures.FakeSourceUseGuard(),
         ))
@@ -98,6 +99,8 @@ class DailySourceHoldPostgresTests(unittest.TestCase):
         same = self._capture("same-quote", "3", original_text, observed="2026-12-02T10:00:00Z")
         other = self._capture("other", "4", changed, observed="2026-12-02T10:00:00Z", other=True)
         earlier = self._capture("earlier", "5", changed, observed="2026-11-30T10:00:00Z")
+        excerpt = self._capture("excerpt", "6", changed, observed="2026-12-02T10:00:00Z",
+                                parser="PINNED_EXCERPT")
         guard = fixtures.FakeSourceUseGuard()
         row = fixtures.statement_row(capture_id=old.id)
         self.assertTrue(self.store.save_statement(
@@ -105,8 +108,10 @@ class DailySourceHoldPostgresTests(unittest.TestCase):
         ))
         statement_id = row["id"]
         hold = self.store.hold_statement_for_source_change
-        for capture, text in ((same, original_text), (other, changed), (earlier, changed)):
+        for capture, text in ((same, original_text), (other, changed), (earlier, changed), (excerpt, changed)):
             self.assertFalse(hold(statement_id, capture=capture, captured_text=text, source_use_guard=guard))
+        with self.assertRaises(RuntimeError):
+            self.store.run("UPDATE daily_statement SET status = :'status';", status=SOURCE_UNAVAILABLE)
         with self.assertRaisesRegex(ValueError, "TEXT_MISMATCH"):
             hold(statement_id, capture=new, captured_text="falso", source_use_guard=guard)
         with self.assertRaisesRegex(ValueError, "SOURCE_USE_NOT_PROVEN"):

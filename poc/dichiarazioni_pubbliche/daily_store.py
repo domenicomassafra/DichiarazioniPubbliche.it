@@ -344,6 +344,10 @@ class DailyStore(DailyStoreReadMixin, PsqlRuntime):
               AND replacement.content_sha256 <> original.content_sha256
               AND replacement.content_sha256 = :'content_sha256'
               AND replacement.text_sha256 = :'text_sha256'
+              AND replacement.char_count = :'char_count'::integer
+              AND body.parser_method = 'STDLIB_VISIBLE_TEXT'
+              AND body.parser_method = old_body.parser_method
+              AND body.parser_version = old_body.parser_version
               AND body.media_type IS NOT DISTINCT FROM NULLIF(:'media_type', '')
               AND body.rights_status = 'CLEARED' AND body.hold_status = 'NONE'
               AND body.status = 'CAPTURED' AND body.body_ref IS NOT NULL
@@ -355,7 +359,7 @@ class DailyStore(DailyStoreReadMixin, PsqlRuntime):
             capture_id=capture.id, content_capture_id=capture.content_capture_id,
             content_id=capture.content_id, source_id=capture.source_id, url=capture.url,
             content_sha256=capture.content_sha256, text_sha256=capture.text_sha256,
-            media_type=capture.media_type or "",
+            char_count=capture.char_count, media_type=capture.media_type or "",
         ).strip())
 
     def save_verdict(self, statement_id: str, verdict: Mapping[str, Any]) -> bool:
