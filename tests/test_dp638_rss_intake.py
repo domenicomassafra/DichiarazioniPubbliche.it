@@ -29,6 +29,52 @@ def item(title="Intervista", publisher="Esempio"):
     )
 
 
+class DailyMachineRunTest(unittest.TestCase):
+    def test_records_success_and_capture_refusal(self):
+        from contextlib import ExitStack, redirect_stdout, redirect_stderr
+        from io import StringIO
+        from unittest.mock import patch
+        from dichiarazioni_pubbliche import daily_machine as machine
+        from dichiarazioni_pubbliche.daily_ingest import IngestOutcome
+        store = Mock()
+        writes = []
+        store.record_run.side_effect = lambda day, report, **kw: writes.append((day, dict(report), kw))
+        with ExitStack() as stack:
+            for name, value in {
+                "DailyStore": store, "load_config": Mock(),
+                "route_from_environment": ("http://127.0.0.1:8317/v1", "model", "test"),
+                "CliProxyModelClient": Mock(), "CapturePipelineStore": Mock(),
+                "CaptureBodyStore": Mock(), "PrivateRightsRegistryStore": Mock(),
+                "discover": ([item(), item()], []),
+            }.items():
+                stack.enter_context(patch.object(machine, name, return_value=value))
+            stack.enter_context(patch.object(machine, "ingest_item", side_effect=[
+                IngestOutcome("EXTRACTED", capture_id="cap", statements=[{}], held_statements=2),
+                IngestOutcome("CAPTURE_REFUSED", reason="CAPTURE_FETCH_FAILED"),
+            ]))
+            stack.enter_context(redirect_stdout(StringIO()))
+            stack.enter_context(redirect_stderr(StringIO()))
+            self.assertEqual(machine.main(["--limit", "2"]), 0)
+        self.assertEqual(len(writes), 2)
+        self.assertFalse(writes[0][2]["finished"])
+        self.assertEqual(writes[0][0], writes[1][0])
+        self.assertEqual(writes[1][2]["status"], "COMPLETED")
+        self.assertEqual(writes[1][1]["statuses"], {"EXTRACTED": 1, "CAPTURE_REFUSED": 1})
+        self.assertEqual([writes[1][1][key] for key in ("items", "captures", "statements", "held_statements", "verdicts")], [2, 1, 1, 2, 0])
+
+    def test_records_failure_when_route_setup_fails(self):
+        from unittest.mock import patch
+        from dichiarazioni_pubbliche import daily_machine as machine
+        store = Mock()
+        with patch.object(machine, "DailyStore", return_value=store), \
+                patch.object(machine, "load_config", side_effect=ValueError("test failure")):
+            with self.assertRaisesRegex(ValueError, "test failure"):
+                machine.main([])
+        self.assertEqual(store.record_run.call_count, 2)
+        self.assertEqual(store.record_run.call_args.kwargs["status"], "FAILED")
+        self.assertTrue(store.record_run.call_args.kwargs["finished"])
+
+
 class AttributionTest(unittest.TestCase):
     def test_the_outlet_is_never_the_speaker(self):
         text = "La redazione di Esempio ha scritto: il Paese cresce."
@@ -188,6 +234,24 @@ class TranscriptTest(unittest.TestCase):
             "00:00:03.000 --> 00:00:04.000\ncresce ogni anno\n"
         )
         self.assertEqual(transcript_text(payload), "il Paese cresce ogni anno")
+
+    def test_transcript_enables_existing_node_and_refuses_missing_subtitles(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from dichiarazioni_pubbliche import daily_transcript as transcript
+        with TemporaryDirectory() as directory:
+            binary = Path(directory) / "yt-dlp"
+            node = Path(directory) / "node"
+            binary.touch()
+            node.touch()
+            with patch.object(transcript.shutil, "which", side_effect=[str(binary), str(node)]), \
+                    patch.object(transcript.subprocess, "run") as run:
+                with self.assertRaisesRegex(transcript.TranscriptUnavailable, "SUBTITLES_MISSING"):
+                    transcript.transcript_fetcher("https://www.youtube.com/watch?v=test")
+            args = run.call_args.args[0]
+            self.assertEqual(args[1:3], ["--js-runtimes", f"node:{node}"])
+            self.assertIn("--skip-download", args)
 
     def test_stage_noise_is_not_spoken_words(self):
         payload = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n[applauso] >> lo dico io\n"

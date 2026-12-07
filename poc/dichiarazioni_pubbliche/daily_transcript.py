@@ -74,11 +74,14 @@ def transcript_fetcher(url: str, *, max_response_bytes: int = 0) -> FetchedBytes
     binary = shutil.which("yt-dlp") or str(Path.home() / ".local/bin/yt-dlp")
     if not Path(binary).is_file():
         raise TranscriptUnavailable("DP638_YTDLP_MISSING")
+    # Node is already installed on the consumer; yt-dlp only enables Deno by default.
+    node = shutil.which("node") or str(Path.home() / ".nvm/current/bin/node")
+    runtime = ["--js-runtimes", f"node:{node}"] if Path(node).is_file() else []
     with tempfile.TemporaryDirectory(prefix="dp638-yt-") as directory:
         root = Path(directory)
         result = subprocess.run(
             [
-                binary, "--write-auto-subs", "--write-subs", "--sub-langs", SUBTITLE_LANGS,
+                binary, *runtime, "--write-auto-subs", "--write-subs", "--sub-langs", SUBTITLE_LANGS,
                 "--sub-format", "vtt", "--skip-download", "--no-progress",
                 "-o", str(root / "%(id)s"), url,
             ],

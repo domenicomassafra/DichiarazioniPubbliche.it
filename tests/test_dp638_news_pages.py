@@ -19,12 +19,15 @@ class NewsPagesTests(unittest.TestCase):
             parse_feed('\n<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]><rss/>', "public")
 
     def test_page_with_many_menu_blocks_parses(self):
-        menu = "".join(f"<p>voce {i}</p>" for i in range(800))
+        menu = "".join(f"<p>voce {i}</p>" for i in range(1207))
         body = f"<html><body>{menu}<p>Meloni: \u00abdichiarazione\u00bb</p></body></html>".encode()
         result = StdlibVisibleTextParser().parse(
             FetchedBytes(body, "https://www.ansa.it/a.html", 200, "text/html", "utf-8", len(body)))
         self.assertEqual(result.status, "SUCCEEDED")
         self.assertIn("dichiarazione", result.canonical_text)
+        self.assertEqual(len(result.spans), 1208)
+        for span in result.spans:
+            self.assertEqual(result.canonical_text[span.start_char:span.end_char], span.text)
 
     def test_page_over_the_passage_limit_is_still_refused(self):
         body = ("<html><body>" + "<p>x</p>" * 3000 + "</body></html>").encode()

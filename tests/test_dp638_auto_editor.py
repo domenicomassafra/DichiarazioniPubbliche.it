@@ -75,6 +75,25 @@ class DailyAutoEditorTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'DP_AUTO_REVIEWER_CREDENTIAL_MISSING'):
                     project_candidates(None, root)
 
+    def test_capture_error_reports_only_known_codes_and_keeps_rows_private(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+        from unittest.mock import patch
+        from dichiarazioni_pubbliche import daily_source_editor as editor
+        from dichiarazioni_pubbliche.capture_pipeline import CapturePipelineError
+        output = StringIO()
+        with patch.object(editor, "DailyStore") as store, \
+                patch.object(editor, "publish_row", side_effect=[
+                    CapturePipelineError("BODY_FILE_MISSING"),
+                    CapturePipelineError("BODY_FILE_HASH_MISMATCH"),
+                    CapturePipelineError("PRIVATE_VALUE"),
+                ]), redirect_stderr(output):
+            store.return_value.read_statements.return_value = [{"id": str(n)} for n in range(3)]
+            self.assertEqual(editor.project_candidates(None, self.authority_root), [])
+        self.assertEqual(output.getvalue().splitlines(), [
+            "BODY_FILE_MISSING", "BODY_FILE_HASH_MISMATCH", "CapturePipelineError",
+        ])
+
     def test_expired_clearance_is_renewed_under_the_same_policy(self):
         from datetime import timedelta
         from types import SimpleNamespace

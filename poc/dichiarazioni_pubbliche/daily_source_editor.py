@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Iterable
 
 from .capture_pipeline import (
-    CaptureBodyStore, CapturePipelineStore, StdlibVisibleTextParser,
+    CaptureBodyStore, CapturePipelineError, CapturePipelineStore, StdlibVisibleTextParser,
 )
 from .daily_editor_rules import (
     ACTOR, Candidate, assessment, digest, dossier, privacy_fingerprint,
@@ -219,6 +219,12 @@ def project_candidates(
         except (OSError, RuntimeError, TypeError, ValueError) as error:
             # Never print source material, credentials or command output.
             reason = str(error)
+            if isinstance(error, CapturePipelineError) and error.code in {
+                "BODY_FILE_MISSING", "BODY_FILE_HASH_MISMATCH", "BODY_FILE_TOO_LARGE",
+                "BODY_STORE_ROOT_UNAVAILABLE", "BODY_REF_INVALID", "BODY_REF_OUTSIDE_ROOT",
+            }:
+                print(error.code, file=sys.stderr)
+                continue
             print(reason if reason.startswith("DP_AUTO_") or reason.startswith("SOURCE_USE_")
                   else type(error).__name__, file=sys.stderr)
     return dossiers
