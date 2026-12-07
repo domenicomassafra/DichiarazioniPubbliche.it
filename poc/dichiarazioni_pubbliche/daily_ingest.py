@@ -50,6 +50,7 @@ class IngestOutcome:
     rights_id: str = ""
     statements: list = field(default_factory=list)
     reason: str = ""
+    held_statements: int = 0
 
 
 def utc_now() -> datetime:
@@ -232,4 +233,6 @@ def ingest_item(
     return IngestOutcome(
         "EXTRACTED", content_id=content_id, capture_id=capture.id,
         rights_id=record.id, statements=mine,
+        held_statements=sum(row.get("capture_id") == capture.id
+                            and str(row.get("status", "")).startswith("HELD_") for row in stored),
     )

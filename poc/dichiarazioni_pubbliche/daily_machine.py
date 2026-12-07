@@ -10,12 +10,14 @@ import json
 import os
 import sys
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from dichiarazioni_pubbliche.capture_pipeline import CaptureBodyStore, CapturePipelineStore
 from dichiarazioni_pubbliche.daily_capture import discover
 from dichiarazioni_pubbliche.daily_config import load_config
-from dichiarazioni_pubbliche.daily_ingest import ingest_item
+from dichiarazioni_pubbliche.daily_ingest import IngestOutcome, ingest_item
 from dichiarazioni_pubbliche.daily_model import CliProxyModelClient, route_from_environment
 from dichiarazioni_pubbliche.daily_store import DailyStore
 from dichiarazioni_pubbliche.daily_transcript import TranscriptUnavailable, transcript_fetcher
@@ -34,46 +36,54 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    config = load_config()
-    base_url, model, api_key = route_from_environment()
+    started = datetime.now(timezone.utc)
+    run_date = started.astimezone(ZoneInfo("Europe/Rome")).date().isoformat()
     store = DailyStore(args.database_url)
-    client = CliProxyModelClient(base_url=base_url, api_key=api_key, store=store)
-    capture_store = CapturePipelineStore(args.database_url)
-    body_store = CaptureBodyStore(Path(args.body_root))
-    registry = PrivateRightsRegistryStore(args.database_url)
+    report = dict(items=0, captures=0, statements=0, verdicts=0, held_statements=0)
+    statuses = Counter()
+    store.record_run(run_date, report, finished=False, started_at=started.isoformat())
+    status = "FAILED"
+    try:
+        config = load_config()
+        base_url, model, api_key = route_from_environment()
+        report["model"] = model
+        client = CliProxyModelClient(base_url=base_url, api_key=api_key, store=store)
+        capture_store = CapturePipelineStore(args.database_url)
+        body_store = CaptureBodyStore(Path(args.body_root))
+        registry = PrivateRightsRegistryStore(args.database_url)
 
-    items, failures = discover(config, skip_sources=args.skip_source)
-    limit = args.limit or config.limit("max_items_per_run", 20)
-    outcomes = []
-    for item in items[:limit]:
-        options = {}
-        if item.source.kind == "youtube_channel":
-            options["fetcher"] = transcript_fetcher
-        try:
-            outcome = ingest_item(
-                store=store, capture_store=capture_store, body_store=body_store,
-                registry=registry, daily_store=store, client=client, model=model,
-                item=item, limit=args.statements_per_item, **options,
+        items, failures = discover(config, skip_sources=args.skip_source)
+        limit = args.limit or config.limit("max_items_per_run", 20)
+        report.update(discovered=len(items), discovery_failures=failures)
+        for item in items[:limit]:
+            options = {}
+            if item.source.kind == "youtube_channel":
+                options["fetcher"] = transcript_fetcher
+            try:
+                outcome = ingest_item(
+                    store=store, capture_store=capture_store, body_store=body_store,
+                    registry=registry, daily_store=store, client=client, model=model,
+                    item=item, limit=args.statements_per_item, **options,
+                )
+            except TranscriptUnavailable as error:
+                outcome = IngestOutcome("TRANSCRIPT_UNAVAILABLE",
+                                        content_id=item.content.external_id, reason=str(error))
+            report["items"] += 1
+            report["captures"] += bool(outcome.capture_id)
+            report["statements"] += len(outcome.statements)
+            report["held_statements"] += outcome.held_statements
+            statuses[outcome.status] += 1
+            print(
+                f"{item.source.id} {outcome.status} statements={len(outcome.statements)}"
+                + (f" reason={outcome.reason}" if outcome.reason else ""),
+                file=sys.stderr,
             )
-        except TranscriptUnavailable as error:
-            outcome = type("Outcome", (), {
-                "status": "TRANSCRIPT_UNAVAILABLE", "content_id": item.content.external_id,
-                "capture_id": "", "rights_id": "", "statements": [], "reason": str(error),
-            })()
-        outcomes.append(outcome)
-        print(
-            f"{item.source.id} {outcome.status} statements={len(outcome.statements)}"
-            + (f" reason={outcome.reason}" if outcome.reason else ""),
-            file=sys.stderr,
-        )
-    statuses = Counter(outcome.status for outcome in outcomes)
-    print(json.dumps({
-        "model": model,
-        "discovered": len(items),
-        "discovery_failures": failures,
-        "statuses": dict(statuses),
-        "statements": sum(len(outcome.statements) for outcome in outcomes),
-    }, ensure_ascii=False))
+        status = "COMPLETED"
+    finally:
+        report["statuses"] = dict(statuses)
+        store.record_run(run_date, report, finished=True, status=status,
+                         started_at=started.isoformat())
+    print(json.dumps(report, ensure_ascii=False))
     return 0
 
 

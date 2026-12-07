@@ -371,6 +371,7 @@ class DailyStore(DailyStoreReadMixin, PsqlRuntime):
                 :'held_statements'::integer, :'report'::jsonb
             )
             ON CONFLICT (run_date) DO UPDATE SET
+                started_at = EXCLUDED.started_at,
                 finished_at = EXCLUDED.finished_at,
                 status = EXCLUDED.status,
                 items = EXCLUDED.items,
