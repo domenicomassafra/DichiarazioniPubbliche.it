@@ -65,6 +65,35 @@ class CaptureBodyLossTests(unittest.TestCase):
             record_body_loss(self.store, self.body_store, **{**self.args, "incident_date": date(2019, 1, 1)})
         self.store.run.assert_not_called()
 
+    def test_invalid_body_path_is_not_a_loss(self):
+        target = self.body_store.path(self.ref)
+        target.mkdir(parents=True)
+        with self.assertRaises(CapturePipelineError):
+            record_body_loss(self.store, self.body_store, **self.args)
+        target.rmdir()
+        target.symlink_to(target.parent / "missing")
+        with self.assertRaises(CapturePipelineError):
+            record_body_loss(self.store, self.body_store, **self.args)
+        self.store.run.assert_not_called()
+
+    def test_disappeared_storage_root_is_not_a_loss(self):
+        self.body_store.root.rmdir()
+        with self.assertRaises(CapturePipelineError):
+            record_body_loss(self.store, self.body_store, **self.args)
+        self.store.run.assert_not_called()
+
+    def test_blank_evidence_and_future_incident_are_refused(self):
+        for override in ({"evidence_ref": " "}, {"incident_date": date.today() + timedelta(days=2)}):
+            with self.subTest(override=override), self.assertRaisesRegex(ValueError, "BODY_LOSS_EVIDENCE_OR_DATE_INVALID"):
+                record_body_loss(self.store, self.body_store, **{**self.args, **override})
+        self.store.run.assert_not_called()
+
+    def test_incident_date_uses_rome_timezone(self):
+        self.store.find_capture.return_value["observed_at"] = "2020-01-01T23:30:00Z"
+        with self.assertRaisesRegex(ValueError, "BODY_LOSS_INCIDENT_BEFORE_CAPTURE"):
+            record_body_loss(self.store, self.body_store, **{**self.args, "incident_date": date(2020, 1, 1)})
+        self.store.run.assert_not_called()
+
 
 @unittest.skipUnless(all(shutil.which(x) for x in ("initdb", "pg_ctl", "psql")), "PostgreSQL unavailable")
 class PersistedBodyLossTests(unittest.TestCase):

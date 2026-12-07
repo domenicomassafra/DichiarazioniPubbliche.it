@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import stat
 from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -68,6 +69,23 @@ def record_body_loss(store, body_store, *, capture_id: str, content_id: str,
     except CapturePipelineError as error:
         if error.code != "BODY_FILE_MISSING":
             raise
+        # The reader also reports non-regular files as missing; prove absence.
+        try:
+            if not stat.S_ISDIR(body_store.root.lstat().st_mode):
+                raise CapturePipelineError("BODY_STORE_ROOT_UNAVAILABLE")
+        except OSError as exc:
+            raise CapturePipelineError("BODY_STORE_ROOT_UNAVAILABLE") from exc
+        target = body_store.root
+        for part in Path(row["body_ref"]).parts:
+            target = target / part
+            try:
+                mode = target.lstat().st_mode
+            except FileNotFoundError:
+                break
+            if not stat.S_ISDIR(mode):
+                raise CapturePipelineError("BODY_LOSS_PATH_NOT_MISSING")
+        else:
+            raise CapturePipelineError("BODY_LOSS_PATH_NOT_MISSING")
     else:
         raise ValueError("BODY_LOSS_BODY_PRESENT")
     receipt = json.dumps({
