@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from typing import Any, Mapping
 from urllib.parse import urlsplit
 
+from dichiarazioni_pubbliche.daily_statement_source_hold import HOLD_FOR_CHANGE, HOLD_FOR_LOSS
 from dichiarazioni_pubbliche.daily_store_contracts import (
     CLAIM_NATURES,
     FACTUAL_VERDICTS,
@@ -297,17 +298,7 @@ class DailyStore(DailyStoreReadMixin, PsqlRuntime):
     def hold_statement_for_source_loss(self, statement_id: str, *, loss_event_id: str) -> bool:
         """Require the native BODY_LOST event for this quarantined original."""
         return bool(self.run(
-            """
-            UPDATE daily_statement statement
-            SET status = :'status', status_reason = 'BODY_LOST:' || event.id
-            FROM daily_capture original
-            JOIN content_capture body ON body.id = original.content_capture_id
-            JOIN capture_lifecycle_event event ON event.capture_id = body.id
-            WHERE statement.id = :'statement_id' AND statement.status = 'CANDIDATE'
-              AND statement.capture_id = original.id AND body.status = 'QUARANTINED'
-              AND event.id = :'loss_event_id' AND event.event_type = 'BODY_LOST'
-            RETURNING statement.id;
-            """,
+            HOLD_FOR_LOSS,
             statement_id=statement_id, loss_event_id=loss_event_id, status=SOURCE_UNAVAILABLE,
         ).strip())
 
@@ -325,36 +316,7 @@ class DailyStore(DailyStoreReadMixin, PsqlRuntime):
         if not quote or quote in captured_text:
             return False
         return bool(self.run(
-            """
-            UPDATE daily_statement statement
-            SET status = :'status', status_reason = 'SOURCE_CHANGED:' || replacement.id
-            FROM daily_capture original
-            JOIN content_capture old_body ON old_body.id = original.content_capture_id,
-                 daily_capture replacement
-            JOIN content_capture body ON body.id = replacement.content_capture_id
-            WHERE statement.id = :'statement_id' AND statement.status = 'CANDIDATE'
-              AND statement.quote = :'quote' AND statement.capture_id = original.id
-              AND replacement.id = :'capture_id' AND body.id = :'content_capture_id'
-              AND replacement.content_id = :'content_id'
-              AND replacement.content_id = original.content_id
-              AND replacement.source_id = :'source_id'
-              AND replacement.source_id = original.source_id
-              AND replacement.url = :'url' AND replacement.url = original.url
-              AND body.observed_at > old_body.observed_at
-              AND replacement.content_sha256 <> original.content_sha256
-              AND replacement.content_sha256 = :'content_sha256'
-              AND replacement.text_sha256 = :'text_sha256'
-              AND replacement.char_count = :'char_count'::integer
-              AND body.parser_method = 'STDLIB_VISIBLE_TEXT'
-              AND body.parser_method = old_body.parser_method
-              AND body.parser_version = old_body.parser_version
-              AND body.media_type IS NOT DISTINCT FROM NULLIF(:'media_type', '')
-              AND body.rights_status = 'CLEARED' AND body.hold_status = 'NONE'
-              AND body.status = 'CAPTURED' AND body.body_ref IS NOT NULL
-              AND body.body_purged_at IS NULL
-              AND body.retention_class IN ('DURABLE_PRIVATE', 'DURABLE_PROVENANCE')
-            RETURNING statement.id;
-            """,
+            HOLD_FOR_CHANGE,
             statement_id=statement_id, quote=quote, status=SOURCE_UNAVAILABLE,
             capture_id=capture.id, content_capture_id=capture.content_capture_id,
             content_id=capture.content_id, source_id=capture.source_id, url=capture.url,
