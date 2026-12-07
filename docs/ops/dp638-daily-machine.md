@@ -303,3 +303,15 @@ del sito continua e resta nel giornale `DP638_DAILY_INTAKE_DEGRADED`.
   cattura, l'offset esatto, la persona, il link HTTPS, la data, i diritti
   correnti, la privacy e le contestazioni; solo le opinioni ottengono il
   dossier.
+
+### Perdita accidentale di un corpo
+
+Dopo aver applicato la migrazione `20261207-add-capture-body-loss-event.sql`,
+usare `python3 -m dichiarazioni_pubbliche.capture_body_loss --help` con
+`PYTHONPATH=poc`. Fornire ID cattura, ID contenuto, SHA-256 originale,
+data dell'incidente e riferimento alla prova. Il comando verifica che il corpo
+manchi e registra `BODY_LOST` con data di registrazione corrente e data
+dell'incidente nella ricevuta; la cattura resta con impronta, data e percorso
+originali, in stato `QUARANTINED`. Non è un purge. Una ricattura è una nuova
+versione; la perdita non autorizza automaticamente diritti, estrazione o
+pubblicazione. Se il corpo originale ricompare, serve una verifica separata.
