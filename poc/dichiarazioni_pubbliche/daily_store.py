@@ -10,9 +10,11 @@ from datetime import datetime, timezone
 from typing import Any, Mapping
 from urllib.parse import urlsplit
 
+from dichiarazioni_pubbliche.daily_statement_source_hold import HOLD_FOR_CHANGE, HOLD_FOR_LOSS
 from dichiarazioni_pubbliche.daily_store_contracts import (
     CLAIM_NATURES,
     FACTUAL_VERDICTS,
+    SOURCE_UNAVAILABLE,
     STATEMENT_STATUSES,
     candidate_use,
 )
@@ -180,7 +182,7 @@ class DailyStore(DailyStoreReadMixin, PsqlRuntime):
         """Persist a quote verified against the same normalized text and current rights."""
         status = str(row.get("status") or "CANDIDATE").strip().upper()
         claim_nature = str(row.get("claim_nature") or "").strip().upper()
-        if status not in STATEMENT_STATUSES:
+        if status not in STATEMENT_STATUSES or status == SOURCE_UNAVAILABLE:
             raise ValueError(f"DAILY_STATEMENT_STATUS_INVALID:{status}")
         if not claim_nature:
             raise ValueError("DAILY_STATEMENT_NATURE_REQUIRED")
@@ -277,7 +279,7 @@ class DailyStore(DailyStoreReadMixin, PsqlRuntime):
     def set_statement_status(
         self, statement_id: str, *, status: str, reason: str
     ) -> bool:
-        if status not in STATEMENT_STATUSES or status == "CANDIDATE":
+        if status not in STATEMENT_STATUSES or status in {"CANDIDATE", SOURCE_UNAVAILABLE}:
             raise ValueError(f"DAILY_STATEMENT_STATUS_TRANSITION_INVALID:{status}")
         raw = self.run(
             """
@@ -292,6 +294,35 @@ class DailyStore(DailyStoreReadMixin, PsqlRuntime):
             reason=reason,
         )
         return bool(raw.strip())
+
+    def hold_statement_for_source_loss(self, statement_id: str, *, loss_event_id: str) -> bool:
+        """Require the native BODY_LOST event for this quarantined original."""
+        return bool(self.run(
+            HOLD_FOR_LOSS,
+            statement_id=statement_id, loss_event_id=loss_event_id, status=SOURCE_UNAVAILABLE,
+        ).strip())
+
+    def hold_statement_for_source_change(
+        self, statement_id: str, *, capture: DailyCaptureRecord, captured_text: str,
+        source_use_guard: SourceFamilyUseGuard,
+    ) -> bool:
+        """Require a newer capture of the same source with the exact quote absent."""
+        if (not captured_text or len(captured_text) != capture.char_count
+                or _sha256_text(captured_text) != capture.text_sha256):
+            raise ValueError("DAILY_SOURCE_CHANGE_TEXT_MISMATCH")
+        _source_use_metadata(source_use_guard, capture)
+        statement = self.read_statement(statement_id)
+        quote = statement.get("quote")
+        if not quote or quote in captured_text:
+            return False
+        return bool(self.run(
+            HOLD_FOR_CHANGE,
+            statement_id=statement_id, quote=quote, status=SOURCE_UNAVAILABLE,
+            capture_id=capture.id, content_capture_id=capture.content_capture_id,
+            content_id=capture.content_id, source_id=capture.source_id, url=capture.url,
+            content_sha256=capture.content_sha256, text_sha256=capture.text_sha256,
+            char_count=capture.char_count, media_type=capture.media_type or "",
+        ).strip())
 
     def save_verdict(self, statement_id: str, verdict: Mapping[str, Any]) -> bool:
         value = str(verdict.get("verdict") or "").strip().upper()

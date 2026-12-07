@@ -17,7 +17,6 @@ from dichiarazioni_pubbliche.corpus_repository import (
     PassageRecord,
     deterministic_corpus_id,
 )
-# Re-export the bounded HTTP validators for existing capture callers.
 from dichiarazioni_pubbliche.capture_http_validation import (
     CapturePipelineError, _capture_response_limit,
     _validate_capture_target, _validate_fetched_resource,
@@ -266,9 +265,9 @@ class _VisibleTextHTMLParser(HTMLParser):
         return "\n\n".join(blocks)
 
 
-def _split_canonical_text(text: str) -> tuple[ParsedSpan, ...]:
+def _split_canonical_text(text: str, limit: int = MAX_PARSED_TEXT_CHARS) -> tuple[ParsedSpan, ...]:
     spans: list[ParsedSpan] = []
-    if len(text) > MAX_PARSED_TEXT_CHARS:
+    if len(text) > limit:
         raise CapturePipelineError("PARSER_TEXT_TOO_LARGE")
     cursor = 0
     for block in text.split("\n\n"):
@@ -350,15 +349,9 @@ class StdlibVisibleTextParser:
                 parser_version=self.parser_version,
                 error_category="PARSER_UNSUPPORTED_MEDIA_TYPE",
             )
-        if not canonical.strip():
-            return ParseResult(
-                status="FAILED",
-                parser_method=self.parser_method,
-                parser_version=self.parser_version,
-                error_category="PARSER_EMPTY_TEXT",
-            )
         try:
-            spans = _split_canonical_text(canonical)
+            limit = MAX_PARSED_TEXT_CHARS if media_type == "text/plain" else 1_200_000
+            spans = _split_canonical_text(canonical, limit)
         except CapturePipelineError as exc:
             return ParseResult(
                 status="FAILED",

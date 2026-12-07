@@ -169,6 +169,17 @@ class TrafilaturaAdapterTests(unittest.TestCase):
         binary = TrafilaturaHTMLParser().parse(fetched(b"%PDF-1.5", media_type="application/pdf"))
         self.assertEqual(binary.error_category, "PARSER_UNSUPPORTED_MEDIA_TYPE")
 
+    def test_stdlib_html_accepts_long_transcript_but_keeps_limits(self):
+        parser = StdlibVisibleTextParser(extract_metadata=False)
+        text = b"A" * 1_180_000
+        parsed = parser.parse(fetched(b"<article>" + text + b"</article>"))
+        self.assertEqual(parsed.status, "SUCCEEDED")
+        self.assertEqual(parsed.canonical_text, text.decode())
+        self.assertEqual(parsed.spans[-1].end_char, len(text))
+        for body, media_type in ((b"A" * 1_200_001, "text/html"), (text, "text/plain")):
+            self.assertEqual(parser.parse(fetched(body, media_type=media_type)).error_category,
+                             "PARSER_TEXT_TOO_LARGE")
+
     def test_pipeline_receipts_sha_selector_and_no_extra_fetch(self):
         self.mocked_donor("Questo testo appartiene alla fonte osservata.\nUn secondo paragrafo controllabile.")
         body = ITALIAN_ARTICLE.encode()
