@@ -151,11 +151,19 @@ serve per la compilazione quando il contenuto o il commit cambiano.
 
 Il timer nativo gira alle 12:00 Europe/Rome. Dopo la promozione del codice
 approvato nel mirror e l'installazione delle unità versionate, eseguire
-`systemctl --user enable --now dichiarazioni-pubbliche-public-release.timer`
-e avviare subito il servizio. Per la prima build di un nuovo commit passare
-`DP638_RELEASE_GIT_SHA` al servizio una volta. Il commit deve già essere in
-`origin/main` sul Mac Studio. Le corse successive leggono il commit dalla
-release attiva. I template Healthchecks registrano l'esito del servizio.
+`systemctl --user enable --now dichiarazioni-pubbliche-public-release.timer`.
+L'abilitazione del timer non richiede un avvio manuale: la prima corsa è quella
+naturale delle 12:00 Europe/Rome. Avviare il servizio fuori orario soltanto
+quando una issue o un'istruzione dell'owner autorizza esplicitamente quella
+corsa.
+
+Per la prima build di un nuovo commit passare `DP638_RELEASE_GIT_SHA` al
+gestore systemd una volta. Il commit deve già essere in `origin/main` sul Mac
+Studio. Dopo che la corsa termina e DP481 `verify` conferma la release con quel
+commit, rimuovere il pin con
+`systemctl --user unset-environment DP638_RELEASE_GIT_SHA`. Le corse successive
+leggono il commit dalla release attiva. I template Healthchecks registrano
+l'esito del servizio.
 Il servizio usa l'alias `macstudio` in `~/.ssh/config`: con `PrivateTmp`
 attivo, OpenSSH rifiuta gli include di sistema appartenenti a root.
 
