@@ -1,6 +1,8 @@
 """Shared DP-638 persistence vocabulary."""
 
+SOURCE_UNAVAILABLE = "HELD_SOURCE_UNAVAILABLE"
 STATEMENT_STATUSES = frozenset({
+    SOURCE_UNAVAILABLE,
     "CANDIDATE",
     "HELD_NO_SPEAKER",
     "HELD_NO_VERDICT",

@@ -88,6 +88,16 @@ DailyStore espone letture esplicite:
   all'offset dichiarato e se cattura, contenuto e fonte coincidono;
 - set_statement_status può portare un candidato in uno stato HELD senza
   riscrivere la citazione o riaprire uno stato terminale;
+- HELD_SOURCE_UNAVAILABLE esclude la dichiarazione dai candidati senza
+  cambiare citazione, offset o cattura originale. Dopo la migrazione
+  20261207-add-daily-statement-source-hold.sql, usare
+  hold_statement_for_source_change con cattura e testo dal normale load_capture:
+  richiede una cattura successiva della stessa fonte e la citazione assente.
+  Oppure usare hold_statement_for_source_loss con l'ID dell'evento BODY_LOST
+  della cattura originale già in quarantena. Senza prova o fuori da CANDIDATE
+  non cambia alcuna riga; una ripetizione non modifica il motivo registrato.
+  Rileggere read_statement per confermare stato e riferimento (nuova cattura
+  o evento). Per una nuova dichiarazione si riparte da una cattura valida;
 - read_verdict restituisce evidenze e i due passaggi;
 - read_run restituisce stato, contatori e rapporto della corsa;
 - statement_count restituisce un conteggio per data.

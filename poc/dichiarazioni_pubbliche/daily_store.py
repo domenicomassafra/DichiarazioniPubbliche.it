@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 from dichiarazioni_pubbliche.daily_store_contracts import (
     CLAIM_NATURES,
     FACTUAL_VERDICTS,
+    SOURCE_UNAVAILABLE,
     STATEMENT_STATUSES,
     candidate_use,
 )
@@ -180,7 +181,7 @@ class DailyStore(DailyStoreReadMixin, PsqlRuntime):
         """Persist a quote verified against the same normalized text and current rights."""
         status = str(row.get("status") or "CANDIDATE").strip().upper()
         claim_nature = str(row.get("claim_nature") or "").strip().upper()
-        if status not in STATEMENT_STATUSES:
+        if status not in STATEMENT_STATUSES or status == SOURCE_UNAVAILABLE:
             raise ValueError(f"DAILY_STATEMENT_STATUS_INVALID:{status}")
         if not claim_nature:
             raise ValueError("DAILY_STATEMENT_NATURE_REQUIRED")
@@ -277,7 +278,7 @@ class DailyStore(DailyStoreReadMixin, PsqlRuntime):
     def set_statement_status(
         self, statement_id: str, *, status: str, reason: str
     ) -> bool:
-        if status not in STATEMENT_STATUSES or status == "CANDIDATE":
+        if status not in STATEMENT_STATUSES or status in {"CANDIDATE", SOURCE_UNAVAILABLE}:
             raise ValueError(f"DAILY_STATEMENT_STATUS_TRANSITION_INVALID:{status}")
         raw = self.run(
             """
@@ -292,6 +293,70 @@ class DailyStore(DailyStoreReadMixin, PsqlRuntime):
             reason=reason,
         )
         return bool(raw.strip())
+
+    def hold_statement_for_source_loss(self, statement_id: str, *, loss_event_id: str) -> bool:
+        """Require the native BODY_LOST event for this quarantined original."""
+        return bool(self.run(
+            """
+            UPDATE daily_statement statement
+            SET status = :'status', status_reason = 'BODY_LOST:' || event.id
+            FROM daily_capture original
+            JOIN content_capture body ON body.id = original.content_capture_id
+            JOIN capture_lifecycle_event event ON event.capture_id = body.id
+            WHERE statement.id = :'statement_id' AND statement.status = 'CANDIDATE'
+              AND statement.capture_id = original.id AND body.status = 'QUARANTINED'
+              AND event.id = :'loss_event_id' AND event.event_type = 'BODY_LOST'
+            RETURNING statement.id;
+            """,
+            statement_id=statement_id, loss_event_id=loss_event_id, status=SOURCE_UNAVAILABLE,
+        ).strip())
+
+    def hold_statement_for_source_change(
+        self, statement_id: str, *, capture: DailyCaptureRecord, captured_text: str,
+        source_use_guard: SourceFamilyUseGuard,
+    ) -> bool:
+        """Require a newer capture of the same source with the exact quote absent."""
+        if (not captured_text or len(captured_text) != capture.char_count
+                or _sha256_text(captured_text) != capture.text_sha256):
+            raise ValueError("DAILY_SOURCE_CHANGE_TEXT_MISMATCH")
+        _source_use_metadata(source_use_guard, capture)
+        statement = self.read_statement(statement_id)
+        quote = statement.get("quote")
+        if not quote or quote in captured_text:
+            return False
+        return bool(self.run(
+            """
+            UPDATE daily_statement statement
+            SET status = :'status', status_reason = 'SOURCE_CHANGED:' || replacement.id
+            FROM daily_capture original
+            JOIN content_capture old_body ON old_body.id = original.content_capture_id,
+                 daily_capture replacement
+            JOIN content_capture body ON body.id = replacement.content_capture_id
+            WHERE statement.id = :'statement_id' AND statement.status = 'CANDIDATE'
+              AND statement.quote = :'quote' AND statement.capture_id = original.id
+              AND replacement.id = :'capture_id' AND body.id = :'content_capture_id'
+              AND replacement.content_id = :'content_id'
+              AND replacement.content_id = original.content_id
+              AND replacement.source_id = :'source_id'
+              AND replacement.source_id = original.source_id
+              AND replacement.url = :'url' AND replacement.url = original.url
+              AND body.observed_at > old_body.observed_at
+              AND replacement.content_sha256 <> original.content_sha256
+              AND replacement.content_sha256 = :'content_sha256'
+              AND replacement.text_sha256 = :'text_sha256'
+              AND body.media_type IS NOT DISTINCT FROM NULLIF(:'media_type', '')
+              AND body.rights_status = 'CLEARED' AND body.hold_status = 'NONE'
+              AND body.status = 'CAPTURED' AND body.body_ref IS NOT NULL
+              AND body.body_purged_at IS NULL
+              AND body.retention_class IN ('DURABLE_PRIVATE', 'DURABLE_PROVENANCE')
+            RETURNING statement.id;
+            """,
+            statement_id=statement_id, quote=quote, status=SOURCE_UNAVAILABLE,
+            capture_id=capture.id, content_capture_id=capture.content_capture_id,
+            content_id=capture.content_id, source_id=capture.source_id, url=capture.url,
+            content_sha256=capture.content_sha256, text_sha256=capture.text_sha256,
+            media_type=capture.media_type or "",
+        ).strip())
 
     def save_verdict(self, statement_id: str, verdict: Mapping[str, Any]) -> bool:
         value = str(verdict.get("verdict") or "").strip().upper()
