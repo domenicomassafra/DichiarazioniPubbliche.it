@@ -8,7 +8,7 @@ OnSuccess=hc-ok@%N.service
 [Service]
 Type=oneshot
 TimeoutStartSec=60s
-WorkingDirectory=%h/src/DichiarazioniPubbliche.it
+WorkingDirectory=%h/Code/DichiarazioniPubbliche.it
 EnvironmentFile=-%h/.config/dichiarazioni-pubbliche/runtime.env
 Environment=PYTHONPATH=poc
 ExecStart=/usr/bin/python3 -m dichiarazioni_pubbliche.native_source_watch
