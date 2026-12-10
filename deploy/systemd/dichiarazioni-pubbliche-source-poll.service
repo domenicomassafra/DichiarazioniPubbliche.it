@@ -2,6 +2,8 @@
 Description=Dichiarazioni Pubbliche source registry poll
 After=network-online.target
 Wants=network-online.target
+OnFailure=hc-fail@%N.service
+OnSuccess=hc-ok@%N.service
 
 [Service]
 Type=oneshot

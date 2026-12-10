@@ -202,6 +202,58 @@
         "application/pdf",
         "application/json"
       ]
+    },
+    {
+      "id": "europarl-open-data",
+      "publisher": "European Parliament Open Data Portal",
+      "evidence_class": "PRIMARY_OFFICIAL_EU_PARLIAMENT_DATA",
+      "authoritative": true,
+      "allowed_hosts": ["data.europarl.europa.eu"],
+      "allowed_path_prefixes": [
+        "/api/v2/meps/show-current",
+        "/api/v2/meps/",
+        "/api/v2/corporate-bodies/"
+      ],
+      "allowed_methods": ["GET"],
+      "base_url": "https://data.europarl.europa.eu/api/v2/",
+      "rate_limit": {"requests": 12, "window_seconds": 60},
+      "cache_ttl_seconds": 21600,
+      "max_response_bytes": 2000000,
+      "redirect_limit": 0,
+      "accepted_content_types": ["application/ld+json", "application/json"]
+    },
+    {
+      "id": "ministero-interno",
+      "publisher": "Ministero dell'Interno — Dipartimento della Pubblica Sicurezza",
+      "evidence_class": "PRIMARY_OFFICIAL_STATISTICS",
+      "authoritative": true,
+      "allowed_hosts": ["libertaciviliimmigrazione.dlci.interno.gov.it"],
+      "allowed_path_prefixes": [
+        "/sites/default/files/2025-05/cruscotto_statistico_giornaliero_30-11-2023.pdf",
+        "/sites/default/files/2026-11/Cruscotto%20statistico%20giornaliero%2030-11-2026.pdf"
+      ],
+      "allowed_methods": ["GET"],
+      "base_url": "https://libertaciviliimmigrazione.dlci.interno.gov.it/",
+      "rate_limit": {"requests": 4, "window_seconds": 60},
+      "cache_ttl_seconds": 21600,
+      "max_response_bytes": 1000000,
+      "redirect_limit": 0,
+      "accepted_content_types": ["application/pdf"]
+    },
+    {
+      "id": "unhcr-italy",
+      "publisher": "UNHCR",
+      "evidence_class": "PRIMARY_OFFICIAL_INTERNATIONAL_STATISTICS",
+      "authoritative": true,
+      "allowed_hosts": ["data.unhcr.org"],
+      "allowed_path_prefixes": ["/en/documents/download/125090"],
+      "allowed_methods": ["GET"],
+      "base_url": "https://data.unhcr.org/en/documents/download/",
+      "rate_limit": {"requests": 2, "window_seconds": 60},
+      "cache_ttl_seconds": 21600,
+      "max_response_bytes": 500000,
+      "redirect_limit": 0,
+      "accepted_content_types": ["application/pdf", "text/plain"]
     }
   ]
 }

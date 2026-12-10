@@ -1,9 +1,10 @@
 # DP-638 — fondazione della macchina giornaliera
 
-Questa fase prepara il registro delle fonti, la persistenza PostgreSQL e i
-contratti privati di lettura. La macchina non è ancora attiva: discovery,
-cattura, estrazione, verifica, revisione e pubblicazione richiedono le rispettive
-fasi e i relativi gate.
+La macchina giornaliera collega discovery, cattura durevole, estrazione delle
+dichiarazioni, verifica fattuale, revisione editoriale autenticata e proiezione
+pubblica. Il servizio `public-release` esegue il flusso prima dell'export. Una
+cattura o un verdetto persistito non bastano da soli: diritti, integrità,
+verifica, privacy e review restano gate separati.
 
 ## Configurazione delle fonti
 
@@ -24,8 +25,10 @@ e le consegne esterne non sono configurati in questo registro.
 
 ## Persistenza privata
 
-La migrazione db/migrations/20261112-add-dp638-daily-machine.sql crea quattro
-tabelle additive:
+La migrazione `20261112-add-dp638-daily-machine.sql` crea quattro tabelle
+additive. La migrazione `20261204-converge-dp638-daily-machine.sql` converte lo
+schema storico del MiniPC. La migrazione `20261209-dp638-single-model-verdict.sql`
+allinea il contratto dei verdetti alla decisione owner del 4 dicembre:
 
 | Tabella | Dati |
 |---|---|
@@ -68,10 +71,16 @@ Le dichiarazioni fattuali possono avere uno dei seguenti valori:
 | CONTRADICTORY_WITH_ITSELF | In contraddizione con sé stesso |
 
 `claim_nature` è obbligatorio e non ha un valore predefinito. Le opinioni sono
-registrate con claim_nature = OPINION e non possono avere
-una riga in daily_verdict. La chiave esterna composta e il controllo nel
-metodo save_verdict applicano questa distinzione anche a livello di database
-e di store.
+registrate con `claim_nature = OPINION` e non possono avere una riga in
+`daily_verdict`. Un fatto ordinario richiede un solo verdetto del modello
+autorizzato `opencode-go/deepseek-v4.1-flash`, seguito dalla review autenticata
+`dp-auto`. La riga usa `agreement = SINGLE_MODEL`, `model_calls = 1` e
+`check_pass = NULL`; la ricevuta del provider deve dimostrare la chiamata sul
+gateway CLIProxyAPI locale. I vecchi valori `AGREE` e `DISAGREE` restano validi
+per i record storici a due passaggi. `NOT_VERIFIABLE` e
+`CONTRADICTORY_WITH_ITSELF` vengono persistiti ma passano a `HELD_NO_VERDICT`:
+non sono pubblicabili e richiedono il processo aggiuntivo `2+1`. Nessun caso
+incerto viene promosso automaticamente.
 
 ## Contratti di lettura
 
@@ -99,7 +108,8 @@ DailyStore espone letture esplicite:
   non cambia alcuna riga; una ripetizione non modifica il motivo registrato.
   Rileggere read_statement per confermare stato e riferimento (nuova cattura
   o evento). Per una nuova dichiarazione si riparte da una cattura valida;
-- read_verdict restituisce evidenze e i due passaggi;
+- read_verdict restituisce evidenze, il verdetto del modello, la ricevuta e
+  l'eventuale secondo passaggio storico;
 - read_run restituisce stato, contatori e rapporto della corsa;
 - statement_count restituisce un conteggio per data.
 
@@ -110,24 +120,22 @@ Nessun metodo dello store genera o scrive la proiezione pubblica.
 
 ## Prova locale della migrazione
 
-Applicare la migrazione soltanto a un database PostgreSQL usa-e-getta che
+Applicare le migrazioni soltanto a un database PostgreSQL usa-e-getta che
 contenga le tabelle esistenti source, content_item e content_capture definite
 nello schema di base. Preparare una cattura già autorizzata con diritti
 CLEARED, hold NONE e retention durevole, usando una fonte diversa da public_rss.
 
-Poi applicarla due volte con psql -v ON_ERROR_STOP=1 -f
-db/migrations/20261112-add-dp638-daily-machine.sql. Inserire un record di prova
-in daily_capture collegato a content_capture e nelle altre tabelle, ripetere la
-migrazione e confrontare gli identificatori, i conteggi e gli hash. Non applicare questa
-migrazione al database del MiniPC in questa fase.
+Poi applicarle in ordine con `psql -v ON_ERROR_STOP=1 -f`. Inserire un record di
+prova collegato a `content_capture`, salvare un verdetto `SINGLE_MODEL` con
+`check_pass` nullo e verificare il readback. Non usare il database live per
+passare i test. Sul MiniPC, la migrazione di produzione richiede prima un
+backup completo verificato e il confronto dello schema corrente.
 
-Il resoconto di lettura del MiniPC del 12 novembre riportava già 28 righe in
-`daily_capture`, 57 in `daily_statement` e 51 in `daily_verdict`, e indicava che
-la migrazione precedente era stata applicata in produzione. Questa prova non
-è stata ripetuta in questa attività e nessuna migrazione è stata applicata al
-MiniPC. `IF NOT EXISTS` non corregge tabelle già presenti con colonne o vincoli
-diversi: prima di un futuro rilascio occorre confrontare lo schema e i dati
-esistenti e preparare una migrazione di convergenza separata se necessario.
+La migrazione `20261209` modifica soltanto i vincoli di `daily_verdict`:
+`check_pass` diventa nullable, `model_calls` ammette 1 e il vincolo sulla forma
+impone coerenza tra `SINGLE_MODEL` e i vecchi record a due passaggi. Non cambia
+righe esistenti. `IF NOT EXISTS` non corregge tabelle già presenti con colonne o
+vincoli diversi: leggere lo schema live prima di applicarla.
 
 Il backup e il restore drill includono tutte e quattro le nuove tabelle. Il
 timer giornaliero, l'invio di riepiloghi e la pubblicazione restano fuori da
@@ -167,159 +175,7 @@ l'esito del servizio.
 Il servizio usa l'alias `macstudio` in `~/.ssh/config`: con `PrivateTmp`
 attivo, OpenSSH rifiuta gli include di sistema appartenenti a root.
 
-## Fonte aperta e citazioni dalla stampa
 
-Per un resoconto non RSS, il Senato pubblica i documenti Akoma Ntoso su
-[GitHub con licenza CC BY 4.0](https://github.com/SenatoDellaRepubblica/AkomaNtosoBulkData).
-Il produttore DP-468 lega testo, estratto e persona a una versione immutabile.
-La decisione del 24/10 copre la sola discovery privata. Per la prima uscita
-servono l'attestazione di riuso dell'esatto estratto e i controlli correnti
-di privacy, attribuzione, revisione editoriale e contestazioni.
+## Evidenze e review editoriale
 
-La decisione del 4 dicembre 2026 ammette fonti RSS e YouTube e citazioni
-testuali con link, autore, data e fonte, accompagnate dalla nostra spiegazione.
-Non attribuisce al feed o al canale una licenza generale. L'[articolo 66](https://www.gazzettaufficiale.it/atto/serie_generale/caricaArticolo?art.codiceRedazionale=041U0633&art.dataPubblicazioneGazzetta=1941-07-16&art.flagTipoArticolo=0&art.idArticolo=66&art.idGruppo=13&art.idSottoArticolo=1&art.idSottoArticolo1=10&art.progressivo=0&art.versione=1)
-della legge 633/1941 riguarda i discorsi pubblici d'interesse politico o
-amministrativo e richiede anche il luogo del discorso. L'[articolo 70](https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:legge:1941-04-22;633~art70)
-ammette citazioni per critica o discussione, nei limiti dello scopo e senza
-concorrenza allo sfruttamento economico dell'opera; indica titolo, autore,
-editore ed eventuale traduttore se figurano nell'opera. Niente contenuti integrali.
-La rivalidazione continua a richiedere identità, parole esatte, privacy,
-controllo editoriale autenticato e assenza di contestazioni attive.
-
-### Primo percorso editoriale automatico
-
-Il percorso `dp-auto` verifica per ora un solo profilo a basso rischio, l'intervento
-scritto della senatrice Cristina Tajani nella seduta 310. Non approva in blocco i
-vecchi candidati `HELD`, non assume che una trascrizione incerta sia corretta e
-non firma ricevute di un modello. Controlla l'XML del Senato, la licenza del commit,
-la scheda ufficiale della persona, il giorno, l'hash e gli offset esatti. Il breve
-estratto non sostituisce il resoconto; lo si distingue dal titolo parafrasato e
-si pubblicano solo l'identità nella funzione pubblica e il passaggio rilevante.
-L'etichetta è Opinione, con una motivazione che non riscrive il giudizio come fatto.
-
-L'art. 85 GDPR si applica insieme agli artt. 136–139 del Codice privacy e alle
-[regole del Garante sull'essenzialità](https://www.garanteprivacy.it/home/docweb/-/docweb-display/docweb/9067692):
-non è un'esenzione generale. `dp-auto` applica la policy privacy ai campi esatti
-pubblicati, registra le sue decisioni e la revisione firmata nei registri già
-esistenti. A ogni export rilegge fonte, diritti, privacy, contestazioni e ricevuta.
-Una variazione o un'assenza di prove tiene fuori la dichiarazione. I permessi
-del primo profilo scadono dopo 30 giorni e il timer non li rinnova in silenzio:
-si rinnovano solo rilanciando a mano il comando di preparazione qui sotto, che
-rinnova una licenza scaduta e ripete la decisione privacy sulla nuova versione.
-Se cambia `PRIVACY_POLICY_VERSION`, entrambi gli editor accodano durante l'export
-una nuova decisione collegata alla precedente; la policy aggiornata continua a
-decidere se il campo può essere pubblicato.
-Una licenza revocata o contestata non si rinnova; una contestazione aperta, anche
-su una versione precedente, blocca comunque l'export. La revisione firmata della
-nuova versione si accoda alla precedente.
-
-Sul MiniPC, dopo l'installazione e un backup verificato, preparare il profilo con
-`PYTHONPATH=poc python3 -m dichiarazioni_pubbliche.daily_auto_editor --database-url dichiarazioni_pubbliche --reviewer-authority-root "$HOME/.local/share/dichiarazioni-pubbliche/reviewer-authority"`.
-La preparazione iscrive la credenziale locale con l'autorità nativa e il candidato
-in `daily_statement` senza modificare i candidati storici. L'export trasforma il
-candidato validato in dossier v2 per i lettori già attivi. Non indebolisce il gate
-`AUTONOMOUS_V3_REVIEW_REQUIRED` dei vecchi dossier né attiva il consumer HTTP v3.
-
-Sul database storico del MiniPC, applicare `20261204-converge-dp638-daily-machine.sql`
-con `psql -v ON_ERROR_STOP=1 --single-transaction -f` dopo un backup completo
-verificato. La migrazione conserva tutte e quattro le tabelle precedenti in
-`dp638_legacy` e crea le nuove in `public`. I vecchi stati PUBLISHED restano
-privati nell'archivio. I nuovi candidati ripartono dalla cattura comprovata.
-
-### Revisione automatica di ogni candidato
-
-`daily_source_editor` estende `dp-auto` dai soli profili fissati a ogni riga di
-`daily_statement` con stato `CANDIDATE`. Per ciascuna riga rilegge il corpo
-durevole con lo stesso parser, ricalcola l'hash del testo, verifica le parole
-esatte all'offset, pretende una persona con nome, un link HTTPS pubblico, la
-data completa e un record diritti corrente che permetta `EXTRACT_CANDIDATES`
-sull'esatto hash e tipo del corpo. Poi applica la privacy sui campi pubblicati,
-il controllo del rischio alto e la sospensione da contestazione, e firma un
-evento di revisione con la credenziale locale `dp-auto`.
-
-Solo le opinioni vengono riviste e pubblicate in questa fase: l'etichetta è
-Opinione e la motivazione dice che è un giudizio, non un fatto controllabile.
-Una dichiarazione `FACTUAL` resta privata finché non esistono i due passaggi
-indipendenti di `daily_verdict`; il codice rifiuta la riga con
-`DP_AUTO_FACTUAL_LANE_PENDING` invece di etichettare come opinione un fatto.
-I rifiuti non cancellano nulla: la riga resta nel database privato con il suo
-motivo e il timer successivo la ritenta. Il percorso del Senato resta invariato
-e continua a produrre lo stesso dossier.
-
-### Il pilota del Senato legge la cattura durevole
-
-Il profilo del Senato faceva due letture di rete a ogni export: il resoconto
-Akoma da `raw.githubusercontent.com`, verificato con l'hash, e la scheda della
-persona su `dati.senato.it`. Il 4 dicembre 2026 entrambe rispondono (XML con
-l'hash atteso, scheda con redirect 302 seguito), quindi il dossier non è
-cambiato. Resta il fatto che una pubblicazione appesa a due host esterni si
-svuota da sola se uno dei due tace. Ora il resoconto si legge dal corpo durevole
-già verificato (`content_capture` + `CaptureBodyStore`, hash `1cb2b5fc…`) e la
-scheda è un controllo in più, non una condizione: se non risponde, il legame con
-la persona resta provato dall'URI ufficiale `dati.senato.it/osr/Persona/<did>`
-più il cognome registrato nella seduta.
-
-### Le righe storiche non si ripubblicano da sole
-
-L'archivio `dp638_legacy` (282 righe) e i 12 `statement_candidate` rimasti `HELD`
-non passano dal revisore automatico: le catture storiche non hanno una riga
-`content_capture` nel formato nuovo, non esiste un record diritti per le loro
-fonti e i 12 HELD del 25–26 ottobre 2026 sono estratti di documenti e righe
-procedurali senza persona attribuita. Recuperarli richiede una migrazione
-dedicata; finché non c'è, restano privati.
-
-### La catena delle 29 fonti
-
-`dichiarazioni_pubbliche.daily_machine` chiude il giro che mancava: legge le 29
-fonti di `config/daily-sources.v1.json`, e per ogni contenuto nuovo crea la riga
-`source` e `content_item`, registra l'autorità di rilevanza
-(`DOCUMENTED_PUBLIC_ACTIVITY`), registra il record diritti privato della fonte,
-cattura il corpo durevole e ne estrae le citazioni esatte. Il servizio di
-rilascio lo esegue prima dell'export; se il modello o una fonte tace, la corsa
-del sito continua e resta nel giornale `DP638_DAILY_INTAKE_DEGRADED`.
-
-- **Modello**: CLIProxyAPI sul MiniPC, solo loopback `http://127.0.0.1:8317/v1`,
-  `opencode-go/deepseek-v4.1-flash`. La chiave non sta in un file: il servizio la
-  passa con `secret env CLIPROXYAPI_KEY_SERVIZI`. Un host diverso dal loopback o
-  un id di modello diverso da quello richiesto fanno fallire la chiamata
-  (`DP638_MODEL_ROUTE_NOT_LOOPBACK`, `DP638_MODEL_ROUTE_MISMATCH`). Il gateway
-  risponde con l'id a monte senza prefisso del fornitore: è ammesso solo
-  `<fornitore>/<id>`.
-- **Diritti**: decisione owner del 4 dicembre 2026 (RSS e YouTube, citazione
-  testuale con link, autore, data e fonte). Il record privato vale un anno,
-  policy `dp638-public-feed-owner-20261204`, usi `FETCH`, `STORE_BODY`,
-  `PARSE_TEXT`, `EXTRACT_CANDIDATES`, `RESEARCH_CAPTURE_PRIVATE`, `LINK_PUBLIC`,
-  `QUOTATION_EXCERPT_PUBLIC`.
-- **Attribuzione**: prima di salvare, `attribution_holds` rifiuta il nome
-  dell'editore, della testata o del sito, un cognome che non compare accanto
-  alla citazione e una citazione storica (lettera, libro, autore del passato,
-  anno prima del 1990). La frase resta nel database privato come
-  `HELD_NO_SPEAKER`; niente nome inventato e niente data sbagliata.
-- **YouTube**: il testo viene dai sottotitoli pubblici
-  (`yt-dlp --write-auto-subs --write-subs --sub-langs it.*,it,it-orig`), non
-  dalla descrizione. Un video senza sottotitoli viene saltato.
-  Con il pacchetto PyPI, installare `yt-dlp[default]` (include `yt-dlp-ejs`
-  nella versione compatibile); il fetcher abilita Node se disponibile. Vedi
-  [guida EJS ufficiale](https://github.com/yt-dlp/yt-dlp/wiki/EJS).
-- **Quanti al giorno**: `limits.max_items_per_run` in
-  `config/daily-sources.v1.json` è 30 dal 4 dicembre 2026. Con 20 il primo giro
-  reale ha pubblicato 2 dossier, con 30 la media sale a 5; il tetto resta sotto i
-  40 minuti di `TimeoutStartSec`. Il timer delle 12:00 esegue il servizio una
-  volta al giorno, quindi il numero del giorno è quello che quel giro produce.
-- **Pubblicazione**: invariata. `dp-auto` in `daily_source_editor` rilegge la
-  cattura, l'offset esatto, la persona, il link HTTPS, la data, i diritti
-  correnti, la privacy e le contestazioni; solo le opinioni ottengono il
-  dossier.
-
-### Perdita accidentale di un corpo
-
-Dopo aver applicato la migrazione `20261207-add-capture-body-loss-event.sql`,
-usare `python3 -m dichiarazioni_pubbliche.capture_body_loss --help` con
-`PYTHONPATH=poc`. Fornire ID cattura, ID contenuto, SHA-256 originale,
-data dell'incidente e riferimento alla prova. Il comando verifica che il corpo
-manchi e registra `BODY_LOST` con data di registrazione corrente e data
-dell'incidente nella ricevuta; la cattura resta con impronta, data e percorso
-originali, in stato `QUARANTINED`. Non è un purge. Una ricattura è una nuova
-versione; la perdita non autorizza automaticamente diritti, estrazione o
-pubblicazione. Se il corpo originale ricompare, serve una verifica separata.
+I dettagli sui contratti delle fonti, il percorso `dp-auto`, la verifica fattuale, la provenienza delle evidenze, le acquisizioni storiche e la gestione della perdita dei corpi sono documentati in [DP638 — evidenze e review editoriale](dp638-evidenze-e-review.md).

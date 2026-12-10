@@ -77,7 +77,14 @@ class DailyStoreReadMixin:
                            statement.moment_label, statement.speaker_name, statement.speaker_role,
                            statement.speaker_key, statement.topic, statement.claim_nature,
                            statement.status, statement.status_reason, statement.extraction_model,
-                           statement.created_at, verdict.verdict, verdict.explanation
+                           statement.created_at, verdict.verdict, verdict.explanation,
+                           verdict.evidence AS verdict_evidence,
+                           verdict.first_pass AS verdict_first_pass,
+                           verdict.check_pass AS verdict_check_pass,
+                           verdict.agreement AS verdict_agreement,
+                           verdict.models AS verdict_models,
+                           verdict.model_calls AS verdict_model_calls,
+                           verdict.created_at AS verdict_created_at
                     FROM daily_statement statement
                     LEFT JOIN daily_verdict verdict ON verdict.statement_id = statement.id
                     WHERE statement.id = :'statement_id'
@@ -115,7 +122,14 @@ class DailyStoreReadMixin:
                        statement.moment_label, statement.speaker_name, statement.speaker_role,
                        statement.speaker_key, statement.topic, statement.claim_nature,
                        statement.status, statement.status_reason, statement.extraction_model,
-                       statement.created_at, verdict.verdict, verdict.explanation
+                       statement.created_at, verdict.verdict, verdict.explanation,
+                       verdict.evidence AS verdict_evidence,
+                       verdict.first_pass AS verdict_first_pass,
+                       verdict.check_pass AS verdict_check_pass,
+                       verdict.agreement AS verdict_agreement,
+                       verdict.models AS verdict_models,
+                       verdict.model_calls AS verdict_model_calls,
+                       verdict.created_at AS verdict_created_at
                 FROM daily_statement statement
                 LEFT JOIN daily_verdict verdict ON verdict.statement_id = statement.id
                 WHERE statement.statement_date >= :'since'::date
@@ -145,6 +159,24 @@ class DailyStoreReadMixin:
             ), '{}'::jsonb)::text;
             """,
             statement_id=statement_id,
+        )
+        return _json_object(raw)
+
+    def read_provider_receipt(self, receipt_id: str) -> dict[str, Any]:
+        raw = self.run(
+            """
+            SELECT COALESCE((
+                SELECT to_jsonb(receipt_row)
+                FROM (
+                    SELECT id, provider_id, model_id, operation, status, receipt,
+                           started_at, completed_at, total_tokens, request_count,
+                           billing_basis
+                    FROM provider_receipt
+                    WHERE id = :'receipt_id'
+                ) receipt_row
+            ), '{}'::jsonb)::text;
+            """,
+            receipt_id=receipt_id,
         )
         return _json_object(raw)
 

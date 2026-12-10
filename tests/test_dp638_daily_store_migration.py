@@ -47,6 +47,16 @@ class DailyStoreMigrationTests(unittest.TestCase):
         )
         self.assertIn("claim_nature        text NOT NULL,", migration)
 
+    def test_single_authorized_model_migration_allows_a_null_check_pass(self):
+        migration = (
+            ROOT / "db" / "migrations" / "20261209-dp638-single-model-verdict.sql"
+        ).read_text(encoding="utf-8")
+        self.assertIn("ALTER COLUMN check_pass DROP NOT NULL", migration)
+        self.assertIn("agreement = 'SINGLE_MODEL'", migration)
+        self.assertIn("model_calls = 1", migration)
+        self.assertIn("agreement IN ('AGREE', 'AGREED', 'DISAGREE')", migration)
+        self.assertIn("check_pass IS NULL", migration)
+
 
 class DailySourceHoldPostgresTests(unittest.TestCase):
     @classmethod
@@ -58,7 +68,8 @@ class DailySourceHoldPostgresTests(unittest.TestCase):
         url = cls.pg.fresh_database_url
         cls.store = DailyStore(database_url=url)
         for name in ("20261112-add-dp638-daily-machine.sql",
-                     "20261207-add-daily-statement-source-hold.sql"):
+                     "20261207-add-daily-statement-source-hold.sql",
+                     "20261209-dp638-single-model-verdict.sql"):
             cls.pg._apply_file(url, ROOT / "db/migrations" / name)
         cls.store.run("""
             INSERT INTO source(id,canonical_name,source_type,canonical_url)
@@ -134,6 +145,73 @@ class DailySourceHoldPostgresTests(unittest.TestCase):
             "status": SOURCE_UNAVAILABLE, "status_reason": "SOURCE_CHANGED:" + new.id,
         })
         self.assertEqual(self.store.read_statements(since="2026-11-01", status="CANDIDATE"), [])
+
+    def test_single_model_verdict_persists_without_a_second_pass(self):
+        capture = self._capture(
+            "single-model", "7", fixtures.TEXT, observed="2026-12-03T10:00:00Z",
+        )
+        row = fixtures.statement_row(
+            id="statement-single-model", capture_id=capture.id,
+            claim_nature="FACTUAL", quote=fixtures.TEXT, quote_offset=0,
+        )
+        self.assertTrue(self.store.save_statement(
+            row, capture=capture, captured_text=fixtures.TEXT,
+            source_use_guard=fixtures.FakeSourceUseGuard(),
+        ))
+        evidence = [
+            {
+                "id": "evidence:ministero-2023",
+                "source_id": "ministero-interno",
+                "url": "https://libertaciviliimmigrazione.dlci.interno.gov.it/sites/default/files/2025-05/cruscotto_statistico_giornaliero_30-11-2023.pdf",
+                "publisher": "Ministero dell'Interno — Dipartimento della Pubblica Sicurezza",
+                "evidence_class": "PRIMARY_OFFICIAL_STATISTICS",
+                "authoritative": True,
+                "independence_group": "italy-sea-arrivals-ministero-interno",
+                "content_sha256": "a" * 64,
+                "data_basis_note": "Primary Ministry of Interior statistical dashboard.",
+            },
+            {
+                "id": "evidence:ministero-2026",
+                "source_id": "ministero-interno",
+                "url": "https://libertaciviliimmigrazione.dlci.interno.gov.it/sites/default/files/2026-11/Cruscotto%20statistico%20giornaliero%2030-11-2026.pdf",
+                "publisher": "Ministero dell'Interno — Dipartimento della Pubblica Sicurezza",
+                "evidence_class": "PRIMARY_OFFICIAL_STATISTICS",
+                "authoritative": True,
+                "independence_group": "italy-sea-arrivals-ministero-interno",
+                "content_sha256": "b" * 64,
+                "data_basis_note": "Primary Ministry of Interior statistical dashboard; same publisher and provenance group as the 2023 comparison.",
+            },
+            {
+                "id": "evidence:unhcr-2026",
+                "source_id": "unhcr-italy",
+                "url": "https://data.unhcr.org/en/documents/download/125090",
+                "publisher": "UNHCR",
+                "evidence_class": "PRIMARY_OFFICIAL_INTERNATIONAL_STATISTICS",
+                "authoritative": True,
+                "independence_group": "italy-sea-arrivals-unhcr-mixed-ministry-monitoring",
+                "content_sha256": "c" * 64,
+                "data_basis_note": "UNHCR states that figures use both Italian Ministry of Interior data and UNHCR monitoring; corroborative cross-publisher evidence, not a fully independent measurement.",
+            },
+        ]
+        self.assertTrue(self.store.save_verdict(row["id"], {
+            "verdict": "MOSTLY_TRUE",
+            "explanation": "I dati del Ministero mostrano la riduzione; il rapporto UNHCR è un riscontro che usa anche dati del Ministero e monitoraggio UNHCR.",
+            "evidence": evidence,
+            "first_pass": {
+                "claim_type": "NUMERIC_STATISTIC",
+                "model_id": "opencode-go/deepseek-v4.1-flash",
+                "model_receipt_id": "provider-receipt:dp638:fixture",
+            },
+            "check_pass": None,
+            "agreement": "SINGLE_MODEL",
+            "models": "opencode-go/deepseek-v4.1-flash",
+            "model_calls": 1,
+            "duration_seconds": 1.25,
+        }))
+        saved = self.store.read_verdict(row["id"])
+        self.assertEqual(saved["agreement"], "SINGLE_MODEL")
+        self.assertEqual(saved["model_calls"], 1)
+        self.assertIsNone(saved["check_pass"])
 
 
 if __name__ == "__main__":

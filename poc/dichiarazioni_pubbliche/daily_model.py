@@ -33,12 +33,16 @@ class ModelReply:
     text: str
     model_id: str
     usage: dict = field(default_factory=dict)
+    receipt_id: str | None = None
 
 
 def route_from_environment() -> tuple[str, str, str]:
     base_url = os.environ.get(BASE_URL_ENV) or DEFAULT_BASE_URL
     model = os.environ.get(MODEL_ENV) or DEFAULT_MODEL
     api_key = os.environ.get(API_KEY_ENV) or os.environ.get(FALLBACK_KEY_ENV) or ""
+    if model != DEFAULT_MODEL:
+        raise ModelRouteError("DP638_MODEL_ID_NOT_AUTHORIZED")
+    require_loopback(base_url)
     return base_url, model, api_key
 
 
@@ -79,6 +83,8 @@ class CliProxyModelClient:
     ) -> ModelReply:
         if not isinstance(operation, str) or not operation.strip():
             raise ModelRouteError("DP638_MODEL_OPERATION_REQUIRED")
+        if model != DEFAULT_MODEL:
+            raise ModelRouteError("DP638_MODEL_ID_NOT_AUTHORIZED")
         body = json.dumps({
             "model": model, "messages": messages,
             "temperature": 0, "max_tokens": int(max_tokens),
@@ -104,13 +110,19 @@ class CliProxyModelClient:
         if not returned_matches(model, returned):
             raise ModelRouteError("DP638_MODEL_ROUTE_MISMATCH")
         usage = payload.get("usage") if isinstance(payload.get("usage"), dict) else {}
+        receipt_id = None
         if self.store is not None:
-            self._record_receipt(operation, model, dict(usage), messages)
-        return ModelReply(text=text, model_id=returned, usage=dict(usage))
+            receipt_id = self._record_receipt(operation, model, dict(usage), messages)
+        return ModelReply(
+            text=text,
+            model_id=returned,
+            usage=dict(usage),
+            receipt_id=receipt_id,
+        )
 
     def _record_receipt(
         self, operation: str, model: str, usage: dict, messages: list[dict[str, str]],
-    ) -> None:
+    ) -> str:
         """Provenance only: one idempotent row per identical request."""
         material = json.dumps([model, operation, messages], sort_keys=True, ensure_ascii=False)
         receipt_id = "provider-receipt:dp638:" + hashlib.sha256(material.encode()).hexdigest()[:32]
@@ -131,3 +143,4 @@ class CliProxyModelClient:
             total_tokens=str(usage.get("total_tokens") or ""),
             receipt=json.dumps({"usage": usage, "route": "loopback"}, ensure_ascii=False),
         )
+        return receipt_id

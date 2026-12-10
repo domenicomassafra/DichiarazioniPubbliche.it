@@ -330,19 +330,30 @@ class DailyStore(DailyStoreReadMixin, PsqlRuntime):
             raise ValueError(f"DAILY_VERDICT_INVALID:{value}")
         evidence = verdict.get("evidence") or []
         first_pass = verdict.get("first_pass") or {}
-        check_pass = verdict.get("check_pass") or {}
+        check_pass = verdict.get("check_pass")
+        agreement = str(verdict.get("agreement") or "").strip().upper()
         if (
             not isinstance(evidence, list)
             or not isinstance(first_pass, dict)
             or not first_pass
-            or not isinstance(check_pass, dict)
-            or not check_pass
         ):
             raise ValueError("DAILY_VERDICT_EVIDENCE_OR_PASSES_INVALID")
         model_calls = int(verdict.get("model_calls", 0))
         duration_seconds = float(verdict.get("duration_seconds", 0))
         models = str(verdict.get("models") or "").strip()
-        if model_calls < 2 or duration_seconds < 0 or not models:
+        single_model = agreement == "SINGLE_MODEL" and check_pass is None and model_calls == 1
+        legacy_agreement = (
+            agreement in {"AGREE", "AGREED", "DISAGREE"}
+            and isinstance(check_pass, dict)
+            and bool(check_pass)
+            and model_calls >= 2
+        )
+        if (
+            not evidence
+            or not (single_model or legacy_agreement)
+            or duration_seconds < 0
+            or not models
+        ):
             raise ValueError("DAILY_VERDICT_METRICS_INVALID")
         raw = self.run(
             """
@@ -352,7 +363,7 @@ class DailyStore(DailyStoreReadMixin, PsqlRuntime):
             )
             SELECT statement.id, statement.claim_nature, :'verdict',
                    :'explanation', :'evidence'::jsonb, :'first_pass'::jsonb,
-                   :'check_pass'::jsonb, :'agreement', :'models',
+                   NULLIF(:'check_pass', '')::jsonb, :'agreement', :'models',
                    :'model_calls'::integer, :'duration_seconds'::numeric
             FROM daily_statement statement
             WHERE statement.id = :'statement_id'
@@ -366,8 +377,12 @@ class DailyStore(DailyStoreReadMixin, PsqlRuntime):
             explanation=str(verdict.get("explanation") or ""),
             evidence=json.dumps(evidence, ensure_ascii=False),
             first_pass=json.dumps(first_pass, ensure_ascii=False),
-            check_pass=json.dumps(check_pass, ensure_ascii=False),
-            agreement=str(verdict.get("agreement") or ""),
+            check_pass=(
+                json.dumps(check_pass, ensure_ascii=False)
+                if check_pass is not None
+                else ""
+            ),
+            agreement=agreement,
             models=models,
             model_calls=model_calls,
             duration_seconds=duration_seconds,

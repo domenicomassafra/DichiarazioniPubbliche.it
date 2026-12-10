@@ -384,16 +384,18 @@ class DailyStoreTests(unittest.TestCase):
     def test_verdict_write_reports_missing_or_opinion_statement(self):
         verdict = {
             "verdict": "TRUE",
-            "evidence": [],
+            "evidence": [{"url": "https://example.org/evidence", "publisher": "Example"}],
             "first_pass": {"verdict": "TRUE"},
             "check_pass": {"verdict": "TRUE"},
+            "agreement": "AGREED",
             "models": "model-a/model-b",
             "model_calls": 2,
+            "duration_seconds": 0.1,
         }
         with patch.object(DailyStore, "run", return_value=""):
             self.assertFalse(DailyStore().save_verdict("opinion-1", verdict))
 
-    def test_verdict_requires_both_passes_and_two_model_calls(self):
+    def test_verdict_requires_a_complete_single_model_or_legacy_two_pass_shape(self):
         with self.assertRaisesRegex(ValueError, "PASSES_INVALID"):
             DailyStore().save_verdict(
                 "statement-1",
@@ -410,12 +412,27 @@ class DailyStoreTests(unittest.TestCase):
                 "statement-1",
                 {
                     "verdict": "TRUE",
+                    "evidence": [{"url": "https://example.org/evidence"}],
                     "first_pass": {"verdict": "TRUE"},
                     "check_pass": {"verdict": "TRUE"},
-                    "models": "model-a/model-b",
+                    "agreement": "SINGLE_MODEL",
+                    "models": "opencode-go/deepseek-v4.1-flash",
                     "model_calls": 1,
+                    "duration_seconds": 0.1,
                 },
             )
+        single_model = {
+            "verdict": "TRUE",
+            "evidence": [{"url": "https://example.org/evidence"}],
+            "first_pass": {"verdict": "TRUE"},
+            "check_pass": None,
+            "agreement": "SINGLE_MODEL",
+            "models": "opencode-go/deepseek-v4.1-flash",
+            "model_calls": 1,
+            "duration_seconds": 0.1,
+        }
+        with patch.object(DailyStore, "run", return_value="t"):
+            self.assertTrue(DailyStore().save_verdict("statement-1", single_model))
 
     def test_run_contract_has_no_published_counter(self):
         with patch.object(DailyStore, "run", return_value="") as run:
