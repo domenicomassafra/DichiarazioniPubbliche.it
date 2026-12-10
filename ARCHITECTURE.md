@@ -86,12 +86,11 @@ The Git checkout on the Mac is the source-code authority:
 
 ### Runtime authority
 
-The MiniPC is the backend/runtime authority. The deployment mirror is:
+The MiniPC is the backend/runtime authority. Its checkout is:
 
-`/home/udodo/src/DichiarazioniPubbliche.it`
+`/home/udodo/Code/DichiarazioniPubbliche.it`
 
-That mirror is intentionally not a Git checkout. Deployment is synchronized from the
-authoritative repo. A runtime feature is not complete until its required acceptance has
+That is a normal Git checkout kept on `main` (the old non-Git mirror in `~/src` was removed on 2026-12-10). Deployment is a `git pull` there. A runtime feature is not complete until its required acceptance has
 been observed on the MiniPC.
 
 ### Persistence

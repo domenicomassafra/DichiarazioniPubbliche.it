@@ -7,7 +7,7 @@ OnSuccess=hc-ok@%N.service
 
 [Service]
 Type=oneshot
-WorkingDirectory=%h/src/DichiarazioniPubbliche.it
+WorkingDirectory=%h/Code/DichiarazioniPubbliche.it
 EnvironmentFile=%h/.config/dichiarazioni-pubbliche/runtime.env
 Environment=DICHIARAZIONI_PUBBLICHE_REVIEWER_AUTHORITY_ROOT=%h/.local/share/dichiarazioni-pubbliche/reviewer-authority
 ExecStart=/usr/bin/bash deploy/ops/daily_public_release.sh

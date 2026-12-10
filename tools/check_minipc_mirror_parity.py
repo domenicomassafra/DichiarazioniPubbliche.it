@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 
-DEFAULT_MIRROR = "/home/udodo/src/DichiarazioniPubbliche.it"
+DEFAULT_MIRROR = "/home/udodo/Code/DichiarazioniPubbliche.it"
 RUNTIME_PREFIXES = ("poc/", "tools/", "tests/", "config/", "db/", "deploy/", "web/src/")
 
 REMOTE_PROBE = r"""
