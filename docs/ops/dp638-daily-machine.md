@@ -137,9 +137,46 @@ impone coerenza tra `SINGLE_MODEL` e i vecchi record a due passaggi. Non cambia
 righe esistenti. `IF NOT EXISTS` non corregge tabelle già presenti con colonne o
 vincoli diversi: leggere lo schema live prima di applicarla.
 
-Il backup e il restore drill includono tutte e quattro le nuove tabelle. Il
-timer giornaliero, l'invio di riepiloghi e la pubblicazione restano fuori da
-questa fondazione.
+### Ordine obbligatorio di rollout SINGLE_MODEL
+
+Il codice che scrive agreement = 'SINGLE_MODEL', check_pass = NULL e
+model_calls = 1 non deve essere eseguito contro lo schema precedente.
+L'ordine sul MiniPC è quindi vincolante:
+
+1. Nel checkout runtime ~/Code/DichiarazioniPubbliche.it eseguire
+   git pull --ff-only origin main; verificare che lo SHA sia il commit
+   approvato e che il worktree sia pulito. Non copiare file manualmente.
+2. Eseguire deploy/ops/backup.sh; verificare SHA-256 del dump e fingerprint
+   della proiezione.
+3. Eseguire deploy/ops/restore_drill.sh su un database usa-e-getta e applicare
+   la migrazione al clone. Verificare compatibilità dei dati ripristinati e
+   accettazione della forma SINGLE_MODEL.
+4. Per la prima build impostare DP638_RELEASE_GIT_SHA al commit approvato nel
+   gestore systemd; preparare la release immutabile dallo stesso commit e
+   verificare hash, readback e rollback prima di attivarla. Dopo DP481 verify
+   positivo, rimuovere il pin con systemctl --user unset-environment
+   DP638_RELEASE_GIT_SHA.
+5. Con i timer della macchina giornaliera ancora disabilitati e nessuna corsa
+   attiva, applicare la migrazione al database live. Verificare nullable
+   check_pass, model_calls >= 1 e il vincolo di forma SINGLE_MODEL.
+6. Installare le unità systemd del commit approvato, eseguire
+   systemctl --user daemon-reload e confrontare i file installati con quelli
+   del repository. Verificare anche gli hook Healthchecks OnFailure e
+   OnSuccess.
+7. Attivare la release immutabile, verificare current e il rollback
+   disponibile, quindi eseguire una corsa completa autorizzata e il readback
+   HTTP della nuova proiezione.
+8. Abilitare i timer health, source-poll, source-poll-daily e worker;
+   verificare per ciascuno is-enabled, is-active e la prossima esecuzione.
+   Il timer public-release è separato e deve restare operativo.
+
+Non avviare la pipeline SINGLE_MODEL tra i passaggi 4 e 5. Se la migrazione
+live fallisce, lasciare i quattro timer disabilitati e usare il rollback
+documentato; non tentare una scrittura compatibile con il vecchio schema.
+
+Il backup e il restore drill includono tutte e quattro le nuove tabelle. La
+schedulazione giornaliera e la pubblicazione automatica sono gestite dai
+servizi DP638 descritti sotto; il restore drill non attiva timer né pubblica.
 
 ## Rilascio web giornaliero
 

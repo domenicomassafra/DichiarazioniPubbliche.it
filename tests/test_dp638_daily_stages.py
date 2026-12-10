@@ -14,9 +14,14 @@ from dichiarazioni_pubbliche.capture_pipeline import (
 )
 from dichiarazioni_pubbliche.daily_capture import DiscoveredItem, load_capture
 from dichiarazioni_pubbliche.daily_config import SourceSpec
+from dichiarazioni_pubbliche.daily_editor_rules import provenance_acknowledged
 from dichiarazioni_pubbliche.daily_model import DEFAULT_MODEL
 from dichiarazioni_pubbliche.daily_statements import persist_statements
-from dichiarazioni_pubbliche.daily_verdict import persist_verdict, process_unverdict_candidates
+from dichiarazioni_pubbliche.daily_verdict import (
+    persist_verdict,
+    process_unverdict_candidates,
+)
+from dichiarazioni_pubbliche.evidence_runtime import EvidencePolicyError
 from dichiarazioni_pubbliche.source_watcher import DiscoveredContent
 
 
@@ -167,7 +172,10 @@ class DailyStageTest(unittest.TestCase):
             text=json.dumps({
                 "claim_type": "NUMERIC_STATISTIC", "verdict": "TRUE",
                 "evidence": ["https://example.org/inventato"],
-                "explanation": "Il rapporto UNHCR è un riscontro; usa dati del Ministero e monitoraggio UNHCR.",
+                "explanation": (
+                    "Il rapporto UNHCR è un riscontro che usa anche dati del Ministero "
+                    "e monitoraggio UNHCR; non è una misura indipendente."
+                ),
             }),
             model_id=DEFAULT_MODEL,
             receipt_id="provider-receipt:dp638:invalid-reference",
@@ -203,6 +211,28 @@ class DailyStageTest(unittest.TestCase):
         self.assertEqual(outcome.status, "HELD")
         self.assertEqual(outcome.reason, "DP638_SOURCE_PROVENANCE_CAVEAT_OMITTED")
         self.store.save_verdict.assert_not_called()
+
+    def test_unhcr_identity_requires_provenance_caveat_even_when_data_basis_note_is_missing(self):
+        evidence = self.cross_publisher_evidence()
+        evidence[-1]["data_basis_note"] = ""
+
+        self.assertFalse(
+            provenance_acknowledged("La riduzione è confermata.", evidence)
+        )
+        self.assertTrue(
+            provenance_acknowledged(
+                "Il rapporto UNHCR è un riscontro che usa anche dati del Ministero "
+                "e monitoraggio UNHCR; non è una misura indipendente.",
+                evidence,
+            )
+        )
+        self.assertTrue(
+            provenance_acknowledged(
+                "The UNHCR report draws on Ministry data and UNHCR monitoring; "
+                "it is corroborative, not an independent measurement.",
+                evidence,
+            )
+        )
 
     def test_multiple_endpoints_from_one_publisher_are_not_independent(self):
         capture, _ = self.load()
@@ -279,6 +309,166 @@ class DailyStageTest(unittest.TestCase):
             status="HELD_NO_VERDICT",
             reason="CAPTURE_BODY_FILE_MISSING",
         )
+
+    def test_quarantined_capture_with_body_loss_event_becomes_source_unavailable(self):
+        store = Mock()
+        store.database_url = "postgresql://test"
+        store.read_statements.return_value = [{
+            "id": "statement:body-lost",
+            "capture_id": "capture:body-lost",
+            "claim_nature": "FACTUAL",
+            "verdict": None,
+        }]
+        store.read_capture_metadata.return_value = {
+            "capture_status": "QUARANTINED",
+            "body_loss_event_id": "capture-event:body-lost",
+        }
+        store.hold_statement_for_source_loss.return_value = True
+
+        report = process_unverdict_candidates(
+            store, Mock(), created_since="2026-12-10",
+            verdict_model=DEFAULT_MODEL, limit=5,
+        )
+
+        store.hold_statement_for_source_loss.assert_called_once_with(
+            "statement:body-lost", loss_event_id="capture-event:body-lost",
+        )
+        store.set_statement_status.assert_not_called()
+        self.assertEqual(report["held_source_unavailable"], 1)
+        self.assertEqual(report["held_statements"], 1)
+        self.assertEqual(report["verdict_failures"], 0)
+
+    def test_evidence_policy_error_is_held_not_counted_as_verdict_failure(self):
+        store = Mock()
+        store.database_url = "postgresql://test"
+        store.read_statements.return_value = [{
+            "id": "statement:evidence-blocked",
+            "capture_id": "capture:evidence-blocked",
+            "content_id": "content:evidence-blocked",
+            "source_url": self.url,
+            "quote": self.quote,
+            "quote_offset": len("Ada Verdi: "),
+            "claim_nature": "FACTUAL",
+            "verdict": None,
+        }]
+        store.read_capture_metadata.return_value = {
+            "id": "capture:evidence-blocked",
+            "content_capture_id": "content-capture:evidence-blocked",
+            "content_id": "content:evidence-blocked",
+            "source_id": "source:official",
+            "capture_status": "CAPTURED",
+            "source_type": "public_rss",
+            "rights_status": "CLEARED",
+            "hold_status": "NONE",
+            "retention_class": "DURABLE_PROVENANCE",
+            "content_sha256": self.digest,
+            "text_sha256": hashlib.sha256(self.text.encode()).hexdigest(),
+            "char_count": len(self.text),
+            "media_type": "text/html",
+            "metadata": {},
+        }
+        rights = SimpleNamespace(
+            id="rights:current",
+            rights_status="CLEARED",
+            version_state="CURRENT",
+            permitted_uses=("RESEARCH_CAPTURE_PRIVATE",),
+            policy_version="private-rights-record-v1",
+        )
+        with (
+            patch("dichiarazioni_pubbliche.daily_verdict_batch.PrivateRightsRegistryStore") as registry,
+            patch("dichiarazioni_pubbliche.daily_verdict_batch.SourceFamilyUseGuard"),
+            patch(
+                "dichiarazioni_pubbliche.daily_verdict_batch._captured_text",
+                return_value=(object(), self.text),
+            ),
+            patch(
+                "dichiarazioni_pubbliche.daily_verdict_batch.evidence_for_statement",
+                side_effect=EvidencePolicyError("EVIDENCE_SOURCE_UNAVAILABLE"),
+            ),
+            patch("dichiarazioni_pubbliche.daily_verdict_batch.persist_verdict") as persist,
+        ):
+            registry.return_value.read_current.return_value = rights
+            report = process_unverdict_candidates(
+                store, Mock(), created_since="2026-12-10",
+                verdict_model=DEFAULT_MODEL, limit=5,
+            )
+
+        self.assertEqual(report["held_statements"], 1)
+        self.assertEqual(report["verdict_failures"], 0)
+        self.assertEqual(
+            report["verdict_reasons"], {"DP638_EVIDENCE_SOURCE_UNAVAILABLE": 1},
+        )
+        store.set_statement_status.assert_called_once_with(
+            "statement:evidence-blocked",
+            status="HELD_NO_VERDICT",
+            reason="DP638_EVIDENCE_SOURCE_UNAVAILABLE",
+        )
+        persist.assert_not_called()
+
+    def test_verdict_batch_honors_body_root_override(self):
+        store = Mock()
+        store.database_url = "postgresql://test"
+        store.read_statements.return_value = [{
+            "id": "statement:custom-body-root",
+            "capture_id": "capture:custom-body-root",
+            "content_id": "content:custom-body-root",
+            "source_url": self.url,
+            "quote": self.quote,
+            "quote_offset": len("Ada Verdi: "),
+            "claim_nature": "FACTUAL",
+            "verdict": None,
+        }]
+        store.read_capture_metadata.return_value = {
+            "id": "capture:custom-body-root",
+            "content_capture_id": "content-capture:custom-body-root",
+            "content_id": "content:custom-body-root",
+            "source_id": "source:official",
+            "capture_kind": "web",
+            "url": self.url,
+            "capture_status": "CAPTURED",
+            "source_type": "public_rss",
+            "rights_status": "CLEARED",
+            "hold_status": "NONE",
+            "retention_class": "DURABLE_PROVENANCE",
+            "content_sha256": self.digest,
+            "text_sha256": hashlib.sha256(self.text.encode()).hexdigest(),
+            "char_count": len(self.text),
+            "media_type": "text/html",
+            "metadata": {},
+        }
+        rights = SimpleNamespace(
+            id="rights:current",
+            rights_status="CLEARED",
+            version_state="CURRENT",
+            permitted_uses=("RESEARCH_CAPTURE_PRIVATE",),
+            policy_version="private-rights-record-v1",
+        )
+        custom_root = Path("/tmp/[PROVA dp638-custom-body-root]")
+        with (
+            patch("dichiarazioni_pubbliche.daily_verdict_batch.PrivateRightsRegistryStore") as registry,
+            patch("dichiarazioni_pubbliche.daily_verdict_batch.SourceFamilyUseGuard"),
+            patch(
+                "dichiarazioni_pubbliche.daily_verdict_batch._captured_text",
+                return_value=(object(), self.text),
+            ) as captured_text,
+            patch(
+                "dichiarazioni_pubbliche.daily_verdict_batch.evidence_for_statement",
+                return_value=[{"id": "evidence:one"}],
+            ),
+            patch(
+                "dichiarazioni_pubbliche.daily_verdict_batch.persist_verdict",
+                return_value=SimpleNamespace(status="SAVED"),
+            ),
+        ):
+            registry.return_value.read_current.return_value = rights
+            report = process_unverdict_candidates(
+                store, Mock(), created_since="2026-12-10",
+                body_root_path=custom_root,
+                verdict_model=DEFAULT_MODEL, limit=5,
+            )
+
+        self.assertEqual(captured_text.call_args.kwargs["root"], custom_root)
+        self.assertEqual(report["verdicts_saved"], 1)
 
     def test_projection_preflight_skips_unverdict_facts_and_private_opinions(self):
         from dichiarazioni_pubbliche.daily_source_editor import project_candidates

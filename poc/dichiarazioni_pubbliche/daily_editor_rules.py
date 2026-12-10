@@ -106,20 +106,42 @@ def valid_cross_publisher_official_evidence(rows: object) -> bool:
 
 def provenance_acknowledged(explanation: str, rows: object) -> bool:
     """Do not publish a verdict that hides a declared shared-data methodology."""
-    if not isinstance(rows, (list, tuple)):
+    if (
+        not isinstance(rows, (list, tuple))
+        or not rows
+        or any(not isinstance(row, dict) for row in rows)
+    ):
         return False
-    caveats = [
-        row for row in rows
-        if isinstance(row, dict)
-        and "not a fully independent measurement" in str(row.get("data_basis_note") or "").casefold()
-    ]
-    if not caveats:
+    requires_acknowledgement = any(
+        str(row.get("source_id") or "").casefold() == "unhcr-italy"
+        or str(row.get("publisher") or "").casefold() == "unhcr"
+        or "unhcr" in str(row.get("independence_group") or "").casefold()
+        or "not a fully independent measurement"
+        in str(row.get("data_basis_note") or "").casefold()
+        for row in rows
+    )
+    if not requires_acknowledgement:
         return True
     text = " ".join(str(explanation or "").casefold().split())
+    has_ministry_basis = "ministero" in text or "ministry" in text
+    has_corroboration = any(
+        token in text for token in ("monitor", "corrobor", "riscontro")
+    )
+    has_shared_basis = any(
+        token in text
+        for token in (
+            "usa", "utilizza", "uses", "draws on", "base dati mista",
+            "mixed data", "shared data",
+        )
+    ) or (
+        ("non" in text or "not" in text)
+        and ("indipendent" in text or "independent" in text)
+    )
     return (
         "unhcr" in text
-        and "ministero" in text
-        and any(token in text for token in ("monitor", "corrobor", "riscontro", "fonti", "dati"))
+        and has_ministry_basis
+        and has_corroboration
+        and has_shared_basis
     )
 
 

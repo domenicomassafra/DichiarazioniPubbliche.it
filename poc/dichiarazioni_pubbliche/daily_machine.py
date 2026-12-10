@@ -10,17 +10,30 @@ import json
 import os
 import sys
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from dichiarazioni_pubbliche.capture_pipeline import CaptureBodyStore, CapturePipelineStore
+from dichiarazioni_pubbliche.capture_pipeline import (
+    CaptureBodyStore,
+    CapturePipelineStore,
+)
 from dichiarazioni_pubbliche.daily_capture import discover
 from dichiarazioni_pubbliche.daily_config import load_config
-from dichiarazioni_pubbliche.daily_ingest import IngestOutcome, content_identifier, ingest_item
-from dichiarazioni_pubbliche.daily_model import CliProxyModelClient, route_from_environment
+from dichiarazioni_pubbliche.daily_ingest import (
+    IngestOutcome,
+    content_identifier,
+    ingest_item,
+)
+from dichiarazioni_pubbliche.daily_model import (
+    CliProxyModelClient,
+    route_from_environment,
+)
 from dichiarazioni_pubbliche.daily_store import DailyStore
-from dichiarazioni_pubbliche.daily_transcript import TranscriptUnavailable, transcript_fetcher
+from dichiarazioni_pubbliche.daily_transcript import (
+    TranscriptUnavailable,
+    transcript_fetcher,
+)
 from dichiarazioni_pubbliche.daily_verdict import process_unverdict_candidates
 from dichiarazioni_pubbliche.rights_registry import PrivateRightsRegistryStore
 
@@ -41,6 +54,10 @@ def main(argv: list[str] | None = None) -> int:
 
     started = datetime.now(timezone.utc)
     run_date = started.astimezone(ZoneInfo("Europe/Rome")).date().isoformat()
+    verdict_created_since = (
+        started.astimezone(ZoneInfo("Europe/Rome")).date() - timedelta(days=30)
+    ).isoformat()
+    body_root_path = Path(args.body_root).expanduser()
     store = DailyStore(args.database_url)
     previous_run = store.read_run(run_date)
     history = list((previous_run.get("report") or {}).get("attempt_history") or [])
@@ -60,7 +77,8 @@ def main(argv: list[str] | None = None) -> int:
         })
     report = dict(
         items=0, captures=0, statements=0, verdicts=0, verdicts_saved=0,
-        held_statements=0, skipped_existing_captures=0,
+        held_statements=0, held_source_unavailable=0, skipped_existing_captures=0,
+        verdict_created_since=verdict_created_since,
         attempt_history=history[-10:],
     )
     statuses = Counter()
@@ -72,7 +90,7 @@ def main(argv: list[str] | None = None) -> int:
         report["model"] = model
         client = CliProxyModelClient(base_url=base_url, api_key=api_key, store=store)
         capture_store = CapturePipelineStore(args.database_url)
-        body_store = CaptureBodyStore(Path(args.body_root))
+        body_store = CaptureBodyStore(body_root_path)
         registry = PrivateRightsRegistryStore(args.database_url)
 
         items, failures = discover(config, skip_sources=args.skip_source)
@@ -114,7 +132,8 @@ def main(argv: list[str] | None = None) -> int:
             store,
             client,
             verdict_model=model,
-            since=run_date,
+            created_since=verdict_created_since,
+            body_root_path=body_root_path,
             limit=args.verdict_limit,
         )
         report["verdicts"] = verdict_report["verdicts"]
@@ -123,6 +142,7 @@ def main(argv: list[str] | None = None) -> int:
         report["verdict_skipped"] = verdict_report["verdict_skipped"]
         report["verdict_candidates_considered"] = verdict_report["verdict_candidates_considered"]
         report["verdict_reasons"] = verdict_report["verdict_reasons"]
+        report["held_source_unavailable"] = verdict_report.get("held_source_unavailable", 0)
         report["held_statements"] = intake_held + verdict_report["held_statements"]
         status = "COMPLETED"
     finally:

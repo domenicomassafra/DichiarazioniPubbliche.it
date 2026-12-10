@@ -51,6 +51,13 @@ class DailyStoreReadMixin:
                            existing_capture.retention_class, existing_capture.hold_status,
                            existing_capture.status AS capture_status,
                            existing_capture.media_type, existing_capture.body_purged_at,
+                           (
+                               SELECT event.id
+                               FROM capture_lifecycle_event event
+                               WHERE event.capture_id = existing_capture.id
+                                 AND event.event_type = 'BODY_LOST'
+                               LIMIT 1
+                           ) AS body_loss_event_id,
                            source.source_type
                     FROM daily_capture
                     JOIN content_capture existing_capture
@@ -98,10 +105,13 @@ class DailyStoreReadMixin:
     def read_statements(
         self,
         *,
-        since: str,
+        since: str | None = None,
+        created_since: str | None = None,
         status: str | None = None,
         limit: int = 100,
     ) -> list[dict[str, Any]]:
+        if not since and not created_since:
+            raise ValueError("DAILY_STATEMENT_READ_WINDOW_REQUIRED")
         if status is not None and status not in STATEMENT_STATUSES:
             raise ValueError(f"DAILY_STATEMENT_STATUS_INVALID:{status}")
         if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1 or limit > 1000:
@@ -132,13 +142,17 @@ class DailyStoreReadMixin:
                        verdict.created_at AS verdict_created_at
                 FROM daily_statement statement
                 LEFT JOIN daily_verdict verdict ON verdict.statement_id = statement.id
-                WHERE statement.statement_date >= :'since'::date
+                WHERE statement.statement_date >=
+                      COALESCE(NULLIF(:'since', '')::date, '-infinity'::date)
+                  AND (statement.created_at AT TIME ZONE 'Europe/Rome')::date >=
+                      COALESCE(NULLIF(:'created_since', '')::date, '-infinity'::date)
                   AND (NULLIF(:'status', '') IS NULL OR statement.status = :'status')
                 ORDER BY statement.statement_date DESC, statement.created_at DESC
                 LIMIT :'limit'::integer
             ) statement_row;
             """,
-            since=since,
+            since=since or "",
+            created_since=created_since or "",
             status=status or "",
             limit=limit,
         )

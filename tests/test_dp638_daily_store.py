@@ -17,9 +17,9 @@ from dichiarazioni_pubbliche.daily_config import (  # noqa: E402
     load_config,
 )
 from dichiarazioni_pubbliche.daily_store import (  # noqa: E402
+    FACTUAL_VERDICTS,
     DailyCaptureRecord,
     DailyStore,
-    FACTUAL_VERDICTS,
 )
 
 TEXT = "Una frase esatta."
@@ -215,6 +215,7 @@ class DailyStoreTests(unittest.TestCase):
             "rights_status": "CLEARED",
             "retention_class": "DURABLE_PRIVATE",
             "media_type": "text/html",
+            "body_loss_event_id": None,
         }
         with patch.object(DailyStore, "run", return_value=json.dumps(expected)) as run:
             result = DailyStore().read_capture_metadata("capture-1")
@@ -224,6 +225,8 @@ class DailyStoreTests(unittest.TestCase):
         self.assertIn("text_sha256", sql)
         self.assertIn("content_capture existing_capture", sql)
         self.assertIn("existing_capture.rights_status", sql)
+        self.assertIn("capture_lifecycle_event", sql)
+        self.assertIn("event.event_type = 'body_lost'", sql)
         self.assertNotIn("body_ref", sql)
         self.assertNotIn("select body", sql)
         self.assertNotIn("daily_capture.body", sql)

@@ -122,6 +122,17 @@ Il salvataggio del verdetto è rifiutato se la spiegazione non riconosce il
 riscontro UNHCR e la sua base dati mista; il dossier pubblico conserva gruppo
 di provenienza e nota metodologica per ciascun riscontro.
 
+Gli errori di policy/rate limit del recupero evidenze e gli errori DP638_*
+generati dalla validazione del template sono HELD_NO_VERDICT, non
+verdict_failures. Un errore del provider del modello o della persistenza
+resta invece un fallimento operativo. Se una cattura è QUARANTINED, la
+transizione a HELD_SOURCE_UNAVAILABLE richiede il corrispondente evento
+persistito BODY_LOST; senza tale evento il caso resta HELD_NO_VERDICT.
+
+Il parametro CLI --body-root vale sia per l'acquisizione sia per la verifica
+del corpo durante il lane fattuale: i due passaggi devono leggere lo stesso
+archivio configurato.
+
 ### Il pilota del Senato legge la cattura durevole
 
 Il profilo del Senato faceva due letture di rete a ogni export: il resoconto
@@ -151,8 +162,12 @@ dedicata; finché non c'è, restano privati.
 `source` e `content_item`, registra l'autorità di rilevanza
 (`DOCUMENTED_PUBLIC_ACTIVITY`), registra il record diritti privato della fonte,
 cattura il corpo durevole e ne estrae le citazioni esatte. Prima dell'export
-considera anche i candidati fattuali del giorno: i contenuti già catturati non
-vengono riacquisiti, i fatti senza evidenze supportate restano HOLD e quelli
+considera i candidati fattuali senza verdetto creati negli ultimi 30 giorni:
+legge al massimo 500 candidati e ne processa al massimo 5 per corsa. La finestra
+usa created_at in Europe/Rome, non la data originale della dichiarazione, così
+una fonte acquisita oggi non viene esclusa solo perché la dichiarazione è del
+giorno precedente. I contenuti già catturati non vengono riacquisiti, i fatti
+senza evidenze supportate restano HOLD e quelli
 verificati passano a `dp-auto`. Il giornale `daily_run` conserva la cronologia
 delle ripetizioni della stessa data. Se una fonte o il modello non risponde,
 la corsa registra il degrado senza inventare un verdetto.
@@ -185,7 +200,8 @@ la corsa registra il degrado senza inventare un verdetto.
   `config/daily-sources.v1.json` è 30 dal 4 dicembre 2026. Con 20 il primo giro
   reale ha pubblicato 2 dossier, con 30 la media sale a 5. Il servizio comprende
   anche la proiezione editoriale dei candidati degli ultimi 30 giorni (fino a 500
-  righe). Il confronto dei tre registri è:
+  righe). Il lane fattuale usa la stessa finestra per selezionare i candidati
+  ancora da verificare. Il confronto dei tre registri è:
 
   | Giorno | Fonti | Catture | Dichiarazioni | Sospese | Acquisizione | Esito del rilascio |
   | --- | ---: | ---: | ---: | ---: | ---: | --- |

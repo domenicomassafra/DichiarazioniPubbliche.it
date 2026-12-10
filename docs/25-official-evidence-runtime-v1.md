@@ -23,6 +23,13 @@ File: config/evidence-sources.v1.json
 Il registry contiene host, path, method, MIME, rate limit, TTL e classe di
 evidence per fonte.
 
+Per i template fattuali a URL fisso, il registry è il confine di allowlist del
+fetcher; evidence_query.py mantiene il template di ricerca e la URL esatta.
+La ripetizione del percorso nel template e in allowed_path_prefixes è
+intenzionale: il primo seleziona la risorsa prevista, il secondo autorizza
+indipendentemente il fetch. Ogni modifica a una URL di template deve aggiornare
+e mantenere coerente anche l'allowlist.
+
 Lane iniziali:
 
 - ISTAT SDMX;

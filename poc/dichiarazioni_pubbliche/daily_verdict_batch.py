@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import urllib.error
+from pathlib import Path
 from typing import Any
 
 from dichiarazioni_pubbliche.capture_pipeline import CapturePipelineError
@@ -10,8 +12,36 @@ from dichiarazioni_pubbliche.daily_statements import ModelClient
 from dichiarazioni_pubbliche.daily_store import DailyCaptureRecord, DailyStore
 from dichiarazioni_pubbliche.daily_verdict_evidence import evidence_for_statement
 from dichiarazioni_pubbliche.daily_verdict_persist import persist_verdict
-from dichiarazioni_pubbliche.private_capture_rights import SourceFamilyUseGuard, SourceUseBlocked
-from dichiarazioni_pubbliche.rights_registry import PrivateRightsRegistryStore, RightsSubject
+from dichiarazioni_pubbliche.evidence_runtime import (
+    EvidencePolicyError,
+    EvidenceRateLimited,
+)
+from dichiarazioni_pubbliche.private_capture_rights import (
+    SourceFamilyUseGuard,
+    SourceUseBlocked,
+)
+from dichiarazioni_pubbliche.rights_registry import (
+    PrivateRightsRegistryStore,
+    RightsSubject,
+)
+
+
+def _record_hold(report: dict[str, Any], reason: str) -> None:
+    report["held_statements"] += 1
+    reasons = report["verdict_reasons"]
+    reasons[reason] = reasons.get(reason, 0) + 1
+
+
+def _hold_no_verdict(
+    store: DailyStore,
+    report: dict[str, Any],
+    statement_id: str,
+    reason: str,
+) -> None:
+    store.set_statement_status(
+        statement_id, status="HELD_NO_VERDICT", reason=reason,
+    )
+    _record_hold(report, reason)
 
 
 def process_unverdict_candidates(
@@ -19,20 +49,25 @@ def process_unverdict_candidates(
     client: ModelClient,
     *,
     verdict_model: str,
-    since: str,
+    since: str | None = None,
+    created_since: str | None = None,
+    body_root_path: Path | None = None,
     limit: int = 5,
 ) -> dict[str, Any]:
     report: dict[str, Any] = {
         "verdicts": 0,
         "verdicts_saved": 0,
         "held_statements": 0,
+        "held_source_unavailable": 0,
         "verdict_failures": 0,
         "verdict_skipped": 0,
         "verified_capture_bodies": 0,
         "verdict_reasons": {},
     }
     rights_registry = PrivateRightsRegistryStore(store.database_url)
-    rows = store.read_statements(since=since, status="CANDIDATE", limit=500)
+    rows = store.read_statements(
+        since=since, created_since=created_since, status="CANDIDATE", limit=500,
+    )
     eligible = [
         row for row in rows
         if row.get("claim_nature") == "FACTUAL" and row.get("verdict") is None
@@ -43,11 +78,29 @@ def process_unverdict_candidates(
         reason = ""
         try:
             capture_meta = store.read_capture_metadata(str(row.get("capture_id") or ""))
-            if not capture_meta or capture_meta.get("capture_status") != "CAPTURED":
+            if not capture_meta:
                 reason = "DP638_CAPTURE_NOT_CURRENT"
-                store.set_statement_status(statement_id, status="HELD_NO_VERDICT", reason=reason)
-                report["held_statements"] += 1
-                report["verdict_reasons"][reason] = report["verdict_reasons"].get(reason, 0) + 1
+                _hold_no_verdict(store, report, statement_id, reason)
+                continue
+            if capture_meta.get("capture_status") != "CAPTURED":
+                loss_event_id = str(capture_meta.get("body_loss_event_id") or "")
+                if capture_meta.get("capture_status") == "QUARANTINED" and loss_event_id:
+                    if store.hold_statement_for_source_loss(
+                        statement_id, loss_event_id=loss_event_id,
+                    ):
+                        reason = "DP638_SOURCE_BODY_LOST"
+                        report["held_source_unavailable"] += 1
+                        _record_hold(report, reason)
+                    else:
+                        reason = "DP638_SOURCE_LOSS_HOLD_NOT_CONFIRMED"
+                        _hold_no_verdict(store, report, statement_id, reason)
+                else:
+                    reason = (
+                        "DP638_BODY_LOSS_EVENT_NOT_VERIFIED"
+                        if capture_meta.get("capture_status") == "QUARANTINED"
+                        else "DP638_CAPTURE_NOT_CURRENT"
+                    )
+                    _hold_no_verdict(store, report, statement_id, reason)
                 continue
 
             subject = RightsSubject(
@@ -70,7 +123,8 @@ def process_unverdict_candidates(
                 continue
 
             _, canonical_text = _captured_text(
-                store.database_url, row, capture_meta, root=body_root(),
+                store.database_url, row, capture_meta,
+                root=body_root_path or body_root(),
             )
             quote = str(row.get("quote") or "")
             try:
@@ -82,16 +136,40 @@ def process_unverdict_candidates(
             ] != quote or canonical_text.count(quote) != 1:
                 raise ValueError("DAILY_QUOTE_SPAN_MISMATCH")
             report["verified_capture_bodies"] += 1
-            evidence = evidence_for_statement(row)
+            try:
+                evidence = evidence_for_statement(row)
+            except EvidenceRateLimited:
+                reason = "DP638_EVIDENCE_RATE_LIMITED"
+                _hold_no_verdict(store, report, statement_id, reason)
+                continue
+            except EvidencePolicyError as error:
+                code = str(error).split(":", 1)[0]
+                if code.startswith("DP638_"):
+                    reason = code[:160]
+                elif code.startswith("EVIDENCE_"):
+                    reason = f"DP638_{code}"
+                else:
+                    reason = "DP638_EVIDENCE_POLICY_BLOCKED"
+                _hold_no_verdict(store, report, statement_id, reason)
+                continue
+            except urllib.error.URLError:
+                reason = "DP638_EVIDENCE_NETWORK_UNAVAILABLE"
+                _hold_no_verdict(store, report, statement_id, reason)
+                continue
+            except OSError:
+                reason = "DP638_EVIDENCE_STORAGE_UNAVAILABLE"
+                _hold_no_verdict(store, report, statement_id, reason)
+                continue
+            except ValueError as error:
+                code = str(error).split(":", 1)[0]
+                if not code.startswith("DP638_"):
+                    raise
+                reason = code[:160]
+                _hold_no_verdict(store, report, statement_id, reason)
+                continue
             if not evidence:
                 reason = "DP638_NO_SUPPORTED_EVIDENCE_PLAN"
-                store.set_statement_status(
-                    statement_id,
-                    status="HELD_NO_VERDICT",
-                    reason=reason,
-                )
-                report["held_statements"] += 1
-                report["verdict_reasons"][reason] = report["verdict_reasons"].get(reason, 0) + 1
+                _hold_no_verdict(store, report, statement_id, reason)
                 continue
 
             capture = DailyCaptureRecord(
@@ -131,15 +209,7 @@ def process_unverdict_candidates(
             elif outcome.status in {"HELD", "HELD_UNCERTAIN"}:
                 if outcome.status == "HELD_UNCERTAIN":
                     report["verdicts_saved"] += 1
-                store.set_statement_status(
-                    statement_id,
-                    status="HELD_NO_VERDICT",
-                    reason=outcome.reason,
-                )
-                report["held_statements"] += 1
-                report["verdict_reasons"][outcome.reason] = (
-                    report["verdict_reasons"].get(outcome.reason, 0) + 1
-                )
+                _hold_no_verdict(store, report, statement_id, outcome.reason)
             else:
                 report["verdict_skipped"] += 1
         except Exception as error:
@@ -157,14 +227,11 @@ def process_unverdict_candidates(
                     else type(error).__name__
                 )
             if isinstance(error, (CapturePipelineError, SourceUseBlocked)) or reason.startswith(("CAPTURE_", "DAILY_")):
-                store.set_statement_status(
-                    statement_id,
-                    status="HELD_NO_VERDICT",
-                    reason=reason,
-                )
-                report["held_statements"] += 1
+                _hold_no_verdict(store, report, statement_id, reason)
             else:
                 report["verdict_failures"] += 1
-            report["verdict_reasons"][reason] = report["verdict_reasons"].get(reason, 0) + 1
+                report["verdict_reasons"][reason] = (
+                    report["verdict_reasons"].get(reason, 0) + 1
+                )
     report["verdict_candidates_considered"] = len(eligible)
     return report
