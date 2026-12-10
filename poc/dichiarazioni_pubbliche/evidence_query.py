@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 
-RETRIEVAL_VERSION = "official-query-v1"
+RETRIEVAL_VERSION = "official-query-v2"
 
 _ID = re.compile(r"^[A-Za-z0-9_.@:-]{1,120}$")
 _SDMX_KEY = re.compile(r"^[A-Za-z0-9_.@*+-]{1,500}$")
@@ -17,6 +17,17 @@ _FILTER_VALUE = re.compile(r"^[A-Za-z0-9_.:@+ -]{1,200}$")
 _PARLIAMENT_RESOURCE = re.compile(
     r"^https?://(?:dati\.camera\.it|dati\.senato\.it)/[A-Za-z0-9_./:%#?=&+~-]{1,600}$"
 )
+_EUROPARL_ID = re.compile(r"^[0-9]{1,8}$")
+_EUROPARL_DATE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+_ITALY_SEA_ARRIVALS_2023_URL = (
+    "https://libertaciviliimmigrazione.dlci.interno.gov.it/sites/default/files/"
+    "2025-05/cruscotto_statistico_giornaliero_30-11-2023.pdf"
+)
+_ITALY_SEA_ARRIVALS_2026_URL = (
+    "https://libertaciviliimmigrazione.dlci.interno.gov.it/sites/default/files/"
+    "2026-11/Cruscotto%20statistico%20giornaliero%2030-11-2026.pdf"
+)
+_UNHCR_ITALY_SEA_ARRIVALS_2026_URL = "https://data.unhcr.org/en/documents/download/125090"
 
 
 @dataclass(frozen=True)
@@ -213,6 +224,78 @@ def compile_parliament_resource_properties(
     )
 
 
+def compile_europarl_mep_profile(params: dict[str, Any]) -> CompiledEvidenceRequest:
+    mep_id = _match(_EUROPARL_ID, params.get("mep_id"), name="EUROPARL_MEP_ID")
+    return CompiledEvidenceRequest(
+        source_id="europarl-open-data",
+        method="GET",
+        url=(
+            "https://data.europarl.europa.eu/api/v2/meps/"
+            + mep_id
+            + "?format=application%2Fld%2Bjson"
+        ),
+        body=None,
+        content_type=None,
+        retrieval_method="EUROPARL_MEP_PROFILE",
+    )
+
+
+def compile_europarl_corporate_body(params: dict[str, Any]) -> CompiledEvidenceRequest:
+    body_id = _match(
+        _EUROPARL_ID,
+        params.get("body_id"),
+        name="EUROPARL_CORPORATE_BODY_ID",
+    )
+    return CompiledEvidenceRequest(
+        source_id="europarl-open-data",
+        method="GET",
+        url=(
+            "https://data.europarl.europa.eu/api/v2/corporate-bodies/"
+            + body_id
+            + "?format=application%2Fld%2Bjson"
+        ),
+        body=None,
+        content_type=None,
+        retrieval_method="EUROPARL_CORPORATE_BODY",
+    )
+
+
+def compile_italy_sea_arrivals(params: dict[str, Any]) -> tuple[CompiledEvidenceRequest, ...]:
+    statement_date = _match(
+        _EUROPARL_DATE,
+        params.get("statement_date"),
+        name="ITALY_SEA_ARRIVALS_STATEMENT_DATE",
+    )
+    if not "2026-12-01" <= statement_date <= "2026-12-31":
+        raise ValueError("ITALY_SEA_ARRIVALS_TEMPLATE_OUT_OF_DATE")
+    return (
+        CompiledEvidenceRequest(
+            source_id="ministero-interno",
+            method="GET",
+            url=_ITALY_SEA_ARRIVALS_2023_URL,
+            body=None,
+            content_type=None,
+            retrieval_method="MINISTERO_ITALY_ARRIVALS_2023_NOVEMBER",
+        ),
+        CompiledEvidenceRequest(
+            source_id="ministero-interno",
+            method="GET",
+            url=_ITALY_SEA_ARRIVALS_2026_URL,
+            body=None,
+            content_type=None,
+            retrieval_method="MINISTERO_ITALY_ARRIVALS_2026_NOVEMBER",
+        ),
+        CompiledEvidenceRequest(
+            source_id="unhcr-italy",
+            method="GET",
+            url=_UNHCR_ITALY_SEA_ARRIVALS_2026_URL,
+            body=None,
+            content_type=None,
+            retrieval_method="UNHCR_ITALY_ARRIVALS_2026_OCTOBER",
+        ),
+    )
+
+
 def compile_official_query(
     source_id: str,
     query_kind: str,
@@ -229,4 +312,22 @@ def compile_official_query(
         return compile_normattiva_simple_search(params)
     if source_id in {"camera-linked-data", "senato-linked-data"} and kind == "RESOURCE_PROPERTIES":
         return compile_parliament_resource_properties(source_id, params)
+    if source_id == "europarl-open-data" and kind == "MEP_PROFILE":
+        return compile_europarl_mep_profile(params)
+    if source_id == "europarl-open-data" and kind == "CORPORATE_BODY":
+        return compile_europarl_corporate_body(params)
     raise ValueError("OFFICIAL_QUERY_TEMPLATE_NOT_ALLOWED")
+
+
+def compile_official_query_bundle(
+    source_id: str,
+    query_kind: str,
+    params: dict[str, Any],
+) -> tuple[CompiledEvidenceRequest, ...]:
+    """Compile a bounded query bundle; all URLs remain source-template owned."""
+    if not isinstance(params, dict):
+        raise ValueError("QUERY_PARAMS_NOT_OBJECT")
+    kind = str(query_kind or "").strip().upper()
+    if source_id == "ministero-interno" and kind == "ITALY_SEA_ARRIVALS_2026":
+        return compile_italy_sea_arrivals(params)
+    return (compile_official_query(source_id, kind, params),)

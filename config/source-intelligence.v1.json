@@ -174,6 +174,58 @@
           "limitations": "The legal instrument, language/version and effective date must match the proposition."
         }
       ]
+    },
+    {
+      "registry_source_id": "europarl-open-data",
+      "roles": ["PRIMARY_RECORD", "OFFICIAL_PROCEDURAL_RECORD"],
+      "authority_scopes": [
+        {
+          "role": "OFFICIAL_PROCEDURAL_RECORD",
+          "jurisdiction": "EU",
+          "organization": "European Parliament",
+          "record_type": "OFFICIAL_MEP_AND_POLITICAL_GROUP_DATA",
+          "dataset_class": "EUROPEAN_PARLIAMENT_OPEN_DATA",
+          "authenticity_basis": "EUROPEAN_PARLIAMENT_OPEN_DATA_API",
+          "canonical_locator": {"registry_source_id": "europarl-open-data"},
+          "supersession_policy": "PREFER_CURRENT_OFFICIAL_RECORD",
+          "limitations": "The API documents the parliamentary records it returns; it does not independently establish a national party's ideology or electoral family."
+        }
+      ]
+    },
+    {
+      "registry_source_id": "ministero-interno",
+      "roles": ["PRIMARY_RECORD", "OFFICIAL_STATISTICS"],
+      "authority_scopes": [
+        {
+          "role": "OFFICIAL_STATISTICS",
+          "jurisdiction": "IT",
+          "organization": "Ministero dell'Interno — Dipartimento della Pubblica Sicurezza",
+          "record_type": "OFFICIAL_SEA_ARRIVALS_STATISTICAL_DASHBOARD",
+          "dataset_class": "ITALY_SEA_ARRIVALS",
+          "authenticity_basis": "MINISTERO_INTERNO_OFFICIAL_PDF_DASHBOARD",
+          "canonical_locator": {"registry_source_id": "ministero-interno"},
+          "supersession_policy": "PREFER_LATEST_APPLICABLE_OFFICIAL_REVISION",
+          "limitations": "Counts cover arrivals by sea in Italy; use the stated reference period and compare like-for-like periods. They do not establish asylum outcomes or all irregular entries."
+        }
+      ]
+    },
+    {
+      "registry_source_id": "unhcr-italy",
+      "roles": ["OFFICIAL_STATISTICS", "INDEPENDENT_REPORTING"],
+      "authority_scopes": [
+        {
+          "role": "INDEPENDENT_REPORTING",
+          "jurisdiction": "IT",
+          "organization": "UNHCR Multi-Country Office for Italy, the Holy See, Malta and San Marino",
+          "record_type": "INTERNATIONAL_ORGANIZATION_SEA_ARRIVALS_REPORT",
+          "dataset_class": "UNHCR_ITALY_SEA_ARRIVALS",
+          "authenticity_basis": "UNHCR_OFFICIAL_OPERATIONAL_DATA_PUBLICATION",
+          "canonical_locator": {"registry_source_id": "unhcr-italy"},
+          "supersession_policy": "PREFER_LATEST_MONTHLY_REPORT",
+          "limitations": "The October 2026 report states that figures use both Italian Ministry of Interior data and UNHCR monitoring. Treat it as cross-publisher corroboration, not a fully independent measurement, unless the specific metric's methodology separates the UNHCR monitoring component.",
+          "required_companion_role": "OFFICIAL_STATISTICS"
+        }
+      ]
     }
   ]
 }

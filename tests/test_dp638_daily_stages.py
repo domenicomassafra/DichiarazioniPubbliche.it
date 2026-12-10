@@ -5,13 +5,18 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
-from dichiarazioni_pubbliche.capture_pipeline import CaptureBodyStore, StdlibVisibleTextParser
+from dichiarazioni_pubbliche.capture_pipeline import (
+    CaptureBodyStore,
+    CapturePipelineError,
+    StdlibVisibleTextParser,
+)
 from dichiarazioni_pubbliche.daily_capture import DiscoveredItem, load_capture
 from dichiarazioni_pubbliche.daily_config import SourceSpec
+from dichiarazioni_pubbliche.daily_model import DEFAULT_MODEL
 from dichiarazioni_pubbliche.daily_statements import persist_statements
-from dichiarazioni_pubbliche.daily_verdict import persist_verdict
+from dichiarazioni_pubbliche.daily_verdict import persist_verdict, process_unverdict_candidates
 from dichiarazioni_pubbliche.source_watcher import DiscoveredContent
 
 
@@ -44,24 +49,76 @@ class DailyStageTest(unittest.TestCase):
         self.store.read_statements.return_value = []
         self.guard = Mock()
 
+    @staticmethod
+    def cross_publisher_evidence():
+        sources = (
+            (
+                "ministero-interno",
+                "Ministero dell'Interno — Dipartimento della Pubblica Sicurezza",
+                "PRIMARY_OFFICIAL_STATISTICS",
+                "https://libertaciviliimmigrazione.dlci.interno.gov.it/sites/default/files/2025-05/cruscotto_statistico_giornaliero_30-11-2023.pdf",
+                "italy-sea-arrivals-ministero-interno",
+                "Primary Ministry of Interior statistical dashboard.",
+            ),
+            (
+                "ministero-interno",
+                "Ministero dell'Interno — Dipartimento della Pubblica Sicurezza",
+                "PRIMARY_OFFICIAL_STATISTICS",
+                "https://libertaciviliimmigrazione.dlci.interno.gov.it/sites/default/files/2026-11/Cruscotto%20statistico%20giornaliero%2030-11-2026.pdf",
+                "italy-sea-arrivals-ministero-interno",
+                "Primary Ministry of Interior statistical dashboard; same publisher and provenance group as the 2023 comparison.",
+            ),
+            (
+                "unhcr-italy",
+                "UNHCR",
+                "PRIMARY_OFFICIAL_INTERNATIONAL_STATISTICS",
+                "https://data.unhcr.org/en/documents/download/125090",
+                "italy-sea-arrivals-unhcr-mixed-ministry-monitoring",
+                "UNHCR states that figures use both Italian Ministry of Interior data and UNHCR monitoring; corroborative cross-publisher evidence, not a fully independent measurement.",
+            ),
+        )
+        return [
+            {
+                "id": f"evidence:{index}",
+                "source_id": source_id,
+                "url": url,
+                "publisher": publisher,
+                "evidence_class": evidence_class,
+                "authoritative": True,
+                "independence_group": independence_group,
+                "data_basis_note": data_basis_note,
+                "content_sha256": hashlib.sha256(url.encode()).hexdigest(),
+                "fetched_at": "2026-12-10T12:00:00Z",
+                "excerpt": "Official statistical record.",
+            }
+            for index, (source_id, publisher, evidence_class, url, independence_group, data_basis_note) in enumerate(sources, start=1)
+        ]
+
     def load(self, item=None):
         return load_capture(
             self.store, self.capture_store, self.body_store, self.guard,
             content_id="content", item=item or self.item, content_sha256=self.digest,
         )
 
-    def test_exact_quote_and_two_passes_on_durable_capture(self):
+    def test_exact_quote_and_one_authorized_verdict_on_durable_capture(self):
         capture, text = self.load()
         self.assertEqual(text, self.text)
         client = Mock()
         fabricated = {"quote": "La città apre un teatro.", "speaker": "Ada Verdi", "nature": "FACTUAL"}
         source_quote = {"quote": self.quote, "speaker": "Ada Verdi", "nature": "FACTUAL"}
-        evidence_url = "https://example.net/calendario"
-        verdict = {"verdict": "MOSTLY_TRUE", "evidence": [evidence_url], "explanation": "Apertura parziale."}
+        evidence = self.cross_publisher_evidence()
+        verdict = {
+            "claim_type": "NUMERIC_STATISTIC",
+            "verdict": "MOSTLY_TRUE",
+            "evidence": [row["url"] for row in evidence],
+            "explanation": "I dati del Ministero mostrano la riduzione; il rapporto UNHCR è un riscontro che usa anche dati del Ministero e monitoraggio UNHCR.",
+        }
         client.complete.side_effect = [
             SimpleNamespace(text=json.dumps({"statements": [fabricated, source_quote, source_quote]})),
-            SimpleNamespace(text=json.dumps(verdict)),
-            SimpleNamespace(text=json.dumps(verdict)),
+            SimpleNamespace(
+                text=json.dumps(verdict), model_id=DEFAULT_MODEL,
+                receipt_id="provider-receipt:dp638:test-verdict",
+            ),
         ]
         statement = {
             "quote": self.quote, "speaker_name": "Ada Verdi", "claim_nature": "FACTUAL",
@@ -74,13 +131,16 @@ class DailyStageTest(unittest.TestCase):
         self.assertEqual(len(candidates), 1)
         self.store.save_statement.assert_called_once()
         statement_id = candidates[0][0]
-        self.assertTrue(persist_verdict(
+        outcome = persist_verdict(
             self.store, client, statement_id, capture, self.guard,
-            verdict_model="verifier", check_model="reviewer",
-            evidence=[{"url": evidence_url, "publisher": "Comune", "excerpt": "Apre la sala lettura."}],
-        ))
+            verdict_model=DEFAULT_MODEL, evidence=evidence,
+        )
+        self.assertEqual(outcome.status, "SAVED")
         saved = self.store.save_verdict.call_args.args[1]
-        self.assertEqual((saved["verdict"], saved["model_calls"]), ("MOSTLY_TRUE", 2))
+        self.assertEqual((saved["verdict"], saved["model_calls"]), ("MOSTLY_TRUE", 1))
+        self.assertEqual(saved["agreement"], "SINGLE_MODEL")
+        self.assertIsNone(saved["check_pass"])
+        self.assertEqual(saved["models"], DEFAULT_MODEL)
 
     def test_rss_uses_the_current_capture_without_a_second_extraction_grant(self):
         rss = replace(self.item, source=replace(self.item.source, kind="public_rss"))
@@ -102,12 +162,155 @@ class DailyStageTest(unittest.TestCase):
             "capture_id": capture.id, "status": "CANDIDATE", "statement_date": "2026-12-03",
         }
         client = Mock()
+        evidence = self.cross_publisher_evidence()
         client.complete.return_value = SimpleNamespace(
-            text=json.dumps({"verdict": "TRUE", "evidence": ["https://example.org/inventato"]}),
+            text=json.dumps({
+                "claim_type": "NUMERIC_STATISTIC", "verdict": "TRUE",
+                "evidence": ["https://example.org/inventato"],
+                "explanation": "Il rapporto UNHCR è un riscontro; usa dati del Ministero e monitoraggio UNHCR.",
+            }),
+            model_id=DEFAULT_MODEL,
+            receipt_id="provider-receipt:dp638:invalid-reference",
         )
-        persist_verdict(
+        with self.assertRaisesRegex(ValueError, "DAILY_VERDICT_EVIDENCE_REFERENCES_INCOMPLETE"):
+            persist_verdict(
+                self.store, client, "statement", capture, self.guard,
+                verdict_model=DEFAULT_MODEL, evidence=evidence,
+            )
+        self.store.save_verdict.assert_not_called()
+
+    def test_verdict_is_held_when_explanation_omits_mixed_source_provenance(self):
+        capture, _ = self.load()
+        self.store.read_statement.return_value = {
+            "quote": self.quote, "speaker_name": "Ada Verdi", "claim_nature": "FACTUAL",
+            "capture_id": capture.id, "status": "CANDIDATE", "statement_date": "2026-12-03",
+        }
+        evidence = self.cross_publisher_evidence()
+        client = Mock()
+        client.complete.return_value = SimpleNamespace(
+            text=json.dumps({
+                "claim_type": "NUMERIC_STATISTIC", "verdict": "TRUE",
+                "evidence": [row["url"] for row in evidence],
+                "explanation": "La riduzione è confermata.",
+            }),
+            model_id=DEFAULT_MODEL,
+            receipt_id="provider-receipt:dp638:missing-provenance-caveat",
+        )
+        outcome = persist_verdict(
             self.store, client, "statement", capture, self.guard,
-            verdict_model="first", check_model="second", evidence=[],
+            verdict_model=DEFAULT_MODEL, evidence=evidence,
         )
-        saved = self.store.save_verdict.call_args.args[1]
-        self.assertEqual((saved["verdict"], saved["evidence"]), ("NOT_VERIFIABLE", []))
+        self.assertEqual(outcome.status, "HELD")
+        self.assertEqual(outcome.reason, "DP638_SOURCE_PROVENANCE_CAVEAT_OMITTED")
+        self.store.save_verdict.assert_not_called()
+
+    def test_multiple_endpoints_from_one_publisher_are_not_independent(self):
+        capture, _ = self.load()
+        self.store.read_statement.return_value = {
+            "quote": self.quote, "speaker_name": "Ada Verdi", "claim_nature": "FACTUAL",
+            "capture_id": capture.id, "status": "CANDIDATE", "statement_date": "2026-12-03",
+        }
+        evidence = self.cross_publisher_evidence()
+        for row in evidence:
+            row["source_id"] = "ministero-interno"
+            row["publisher"] = "Ministero dell'Interno"
+            row["independence_group"] = "italy-sea-arrivals-ministero-interno"
+        client = Mock()
+        outcome = persist_verdict(
+            self.store, client, "statement", capture, self.guard,
+            verdict_model=DEFAULT_MODEL, evidence=evidence,
+        )
+        self.assertEqual(outcome.status, "HELD")
+        self.assertEqual(outcome.reason, "DP638_OFFICIAL_EVIDENCE_PROVENANCE_INSUFFICIENT")
+        client.complete.assert_not_called()
+        self.store.save_verdict.assert_not_called()
+
+    def test_capture_body_integrity_error_is_held_not_counted_as_verdict_failure(self):
+        store = Mock()
+        store.database_url = "postgresql://test"
+        store.read_statements.return_value = [{
+            "id": "statement:body-missing",
+            "capture_id": "capture:body-missing",
+            "content_id": "content:body-missing",
+            "source_url": self.url,
+            "quote": self.quote,
+            "quote_offset": 0,
+            "claim_nature": "FACTUAL",
+            "verdict": None,
+        }]
+        store.read_capture_metadata.return_value = {
+            "id": "capture:body-missing",
+            "content_capture_id": "content-capture:body-missing",
+            "content_id": "content:body-missing",
+            "source_id": "source:official",
+            "capture_kind": "web",
+            "capture_status": "CAPTURED",
+            "source_type": "public_rss",
+            "url": self.url,
+            "char_count": len(self.text),
+            "content_sha256": self.digest,
+            "text_sha256": hashlib.sha256(self.text.encode()).hexdigest(),
+            "media_type": "text/html",
+            "metadata": {},
+        }
+        rights = SimpleNamespace(
+            id="rights:current",
+            rights_status="CLEARED",
+            version_state="CURRENT",
+            permitted_uses=("RESEARCH_CAPTURE_PRIVATE",),
+            policy_version="private-rights-record-v1",
+        )
+        with (
+            patch("dichiarazioni_pubbliche.daily_verdict.PrivateRightsRegistryStore") as registry,
+            patch(
+                "dichiarazioni_pubbliche.daily_verdict._captured_text",
+                side_effect=CapturePipelineError("BODY_FILE_MISSING"),
+            ),
+        ):
+            registry.return_value.read_current.return_value = rights
+            report = process_unverdict_candidates(
+                store, Mock(), since="2026-12-10", verdict_model=DEFAULT_MODEL, limit=5,
+            )
+        self.assertEqual(report["held_statements"], 1)
+        self.assertEqual(report["verdict_failures"], 0)
+        self.assertEqual(report["verdict_reasons"], {"CAPTURE_BODY_FILE_MISSING": 1})
+        store.set_statement_status.assert_called_once_with(
+            "statement:body-missing",
+            status="HELD_NO_VERDICT",
+            reason="CAPTURE_BODY_FILE_MISSING",
+        )
+
+    def test_projection_preflight_skips_unverdict_facts_and_private_opinions(self):
+        from dichiarazioni_pubbliche.daily_source_editor import project_candidates
+
+        store = Mock()
+        store.read_statements.return_value = [
+            {"id": "statement:factual-pending", "claim_nature": "FACTUAL", "verdict": None},
+            {
+                "id": "statement:private-opinion",
+                "claim_nature": "OPINION",
+                "verdict": None,
+                "speaker_name": "mario.rossi@example.com",
+                "speaker_role": "private citizen",
+                "quote": "Una frase privata.",
+                "source_publisher": "Test",
+            },
+        ]
+        with tempfile.TemporaryDirectory(prefix="[PROVA dp638-projection-preflight]-") as temporary:
+            authority_root = Path(temporary)
+            credentials = authority_root / "credentials"
+            credentials.mkdir(mode=0o700)
+            credentials.chmod(0o700)
+            identity_file = credentials / "dp-auto.json"
+            identity_file.write_text("{}")
+            identity_file.chmod(0o600)
+            with (
+                patch("dichiarazioni_pubbliche.daily_source_editor.DailyStore", return_value=store),
+                patch("dichiarazioni_pubbliche.daily_source_editor.LocalFileReviewerIdentityAuthority"),
+                patch("dichiarazioni_pubbliche.daily_source_editor.publish_row") as publish,
+            ):
+                dossiers = project_candidates(
+                    "postgresql://test", authority_root, days=30, skip=(), limit=2,
+                )
+        self.assertEqual(dossiers, [])
+        publish.assert_not_called()

@@ -1,5 +1,7 @@
 [Unit]
 Description=Dichiarazioni Pubbliche private runtime health digest
+OnFailure=hc-fail@%N.service
+OnSuccess=hc-ok@%N.service
 
 [Service]
 Type=oneshot

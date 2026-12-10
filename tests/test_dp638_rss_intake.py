@@ -6,9 +6,9 @@ from unittest.mock import Mock
 
 from dichiarazioni_pubbliche.daily_capture import DiscoveredItem
 from dichiarazioni_pubbliche.daily_config import SourceSpec
-from dichiarazioni_pubbliche.daily_ingest import POLICY, USES, ensure_rights
+from dichiarazioni_pubbliche.daily_ingest import POLICY, USES, content_identifier, ensure_rights
 from dichiarazioni_pubbliche.daily_model import (
-    CliProxyModelClient, ModelRouteError, require_loopback, returned_matches,
+    DEFAULT_MODEL, CliProxyModelClient, ModelRouteError, require_loopback, returned_matches,
 )
 from dichiarazioni_pubbliche.daily_statements import (
     ExtractedStatement, _without_stored_duplicates, attribution_holds,
@@ -22,10 +22,10 @@ from dichiarazioni_pubbliche.source_watcher import DiscoveredContent
 URL = "https://www.esempio.it/politica/intervista"
 
 
-def item(title="Intervista", publisher="Esempio"):
+def item(title="Intervista", publisher="Esempio", external_id="one"):
     return DiscoveredItem(
         SourceSpec("esempio", "Esempio", publisher, "public_rss", "https://www.esempio.it/rss"),
-        DiscoveredContent("esempio", "web", "one", title, URL, "2026-12-04T09:00:00Z"),
+        DiscoveredContent("esempio", "web", external_id, title, URL, "2026-12-04T09:00:00Z"),
     )
 
 
@@ -37,17 +37,24 @@ class DailyMachineRunTest(unittest.TestCase):
         from dichiarazioni_pubbliche import daily_machine as machine
         from dichiarazioni_pubbliche.daily_ingest import IngestOutcome
         store = Mock()
+        store.read_run.return_value = {}
+        store.captured_content_ids_today.return_value = set()
         writes = []
         store.record_run.side_effect = lambda day, report, **kw: writes.append((day, dict(report), kw))
         with ExitStack() as stack:
             for name, value in {
                 "DailyStore": store, "load_config": Mock(),
-                "route_from_environment": ("http://127.0.0.1:8317/v1", "model", "test"),
+                "route_from_environment": ("http://127.0.0.1:8317/v1", DEFAULT_MODEL, "test"),
                 "CliProxyModelClient": Mock(), "CapturePipelineStore": Mock(),
                 "CaptureBodyStore": Mock(), "PrivateRightsRegistryStore": Mock(),
-                "discover": ([item(), item()], []),
+                "discover": ([item(), item(external_id="two")], []),
             }.items():
                 stack.enter_context(patch.object(machine, name, return_value=value))
+            stack.enter_context(patch.object(machine, "process_unverdict_candidates", return_value={
+                "verdicts": 0, "verdicts_saved": 0, "held_statements": 0,
+                "verdict_failures": 0, "verdict_skipped": 0,
+                "verdict_candidates_considered": 0, "verdict_reasons": {},
+            }))
             stack.enter_context(patch.object(machine, "ingest_item", side_effect=[
                 IngestOutcome("EXTRACTED", capture_id="cap", statements=[{}], held_statements=2),
                 IngestOutcome("CAPTURE_REFUSED", reason="CAPTURE_FETCH_FAILED"),
@@ -62,10 +69,45 @@ class DailyMachineRunTest(unittest.TestCase):
         self.assertEqual(writes[1][1]["statuses"], {"EXTRACTED": 1, "CAPTURE_REFUSED": 1})
         self.assertEqual([writes[1][1][key] for key in ("items", "captures", "statements", "held_statements", "verdicts")], [2, 1, 1, 2, 0])
 
+    def test_daily_machine_skips_content_already_captured_today(self):
+        from contextlib import redirect_stdout, redirect_stderr
+        from io import StringIO
+        from unittest.mock import patch
+        from dichiarazioni_pubbliche import daily_machine as machine
+        store = Mock()
+        store.read_run.return_value = {}
+        store.captured_content_ids_today.return_value = {content_identifier("esempio", "one")}
+        writes = []
+        store.record_run.side_effect = lambda day, report, **kw: writes.append((day, dict(report), kw))
+        config = Mock()
+        config.limit.return_value = 30
+        config.get.side_effect = lambda key, default=None: default
+        with patch.object(machine, "DailyStore", return_value=store), \
+             patch.object(machine, "load_config", return_value=config), \
+             patch.object(machine, "route_from_environment", return_value=(
+                 "http://127.0.0.1:8317/v1", DEFAULT_MODEL, "test"
+             )), \
+             patch.object(machine, "CliProxyModelClient", return_value=Mock()), \
+             patch.object(machine, "CapturePipelineStore"), \
+             patch.object(machine, "CaptureBodyStore"), \
+             patch.object(machine, "PrivateRightsRegistryStore"), \
+             patch.object(machine, "discover", return_value=([item()], [])), \
+             patch.object(machine, "ingest_item") as ingest, \
+             patch.object(machine, "process_unverdict_candidates", return_value={
+                 "verdicts": 0, "verdicts_saved": 0, "held_statements": 0,
+                 "verdict_failures": 0, "verdict_skipped": 0,
+                 "verdict_candidates_considered": 0, "verdict_reasons": {},
+             }), \
+             redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+            self.assertEqual(machine.main(["--database-url", "postgresql:///test"]), 0)
+        ingest.assert_not_called()
+        self.assertEqual(writes[-1][1]["skipped_existing_captures"], 1)
+
     def test_records_failure_when_route_setup_fails(self):
         from unittest.mock import patch
         from dichiarazioni_pubbliche import daily_machine as machine
         store = Mock()
+        store.read_run.return_value = {}
         with patch.object(machine, "DailyStore", return_value=store), \
                 patch.object(machine, "load_config", side_effect=ValueError("test failure")):
             with self.assertRaisesRegex(ValueError, "test failure"):
@@ -193,7 +235,9 @@ class ModelRouteTest(unittest.TestCase):
             CliProxyModelClient(base_url="http://127.0.0.1:8317/v1", api_key=" ")
         client = CliProxyModelClient(base_url="http://127.0.0.1:8317/v1", api_key="k")
         with self.assertRaisesRegex(ModelRouteError, "OPERATION_REQUIRED"):
-            client.complete("m", [{"role": "user", "content": "x"}], operation=" ", max_tokens=5)
+            client.complete(DEFAULT_MODEL, [{"role": "user", "content": "x"}], operation=" ", max_tokens=5)
+        with self.assertRaisesRegex(ModelRouteError, "MODEL_ID_NOT_AUTHORIZED"):
+            client.complete("another-model", [{"role": "user", "content": "x"}], operation="VERDICT", max_tokens=5)
 
 
 class RightsTest(unittest.TestCase):

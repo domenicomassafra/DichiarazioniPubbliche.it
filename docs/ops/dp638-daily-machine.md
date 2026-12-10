@@ -1,9 +1,10 @@
 # DP-638 — fondazione della macchina giornaliera
 
-Questa fase prepara il registro delle fonti, la persistenza PostgreSQL e i
-contratti privati di lettura. La macchina non è ancora attiva: discovery,
-cattura, estrazione, verifica, revisione e pubblicazione richiedono le rispettive
-fasi e i relativi gate.
+La macchina giornaliera collega discovery, cattura durevole, estrazione delle
+dichiarazioni, verifica fattuale, revisione editoriale autenticata e proiezione
+pubblica. Il servizio `public-release` esegue il flusso prima dell'export. Una
+cattura o un verdetto persistito non bastano da soli: diritti, integrità,
+verifica, privacy e review restano gate separati.
 
 ## Configurazione delle fonti
 
@@ -24,8 +25,10 @@ e le consegne esterne non sono configurati in questo registro.
 
 ## Persistenza privata
 
-La migrazione db/migrations/20261112-add-dp638-daily-machine.sql crea quattro
-tabelle additive:
+La migrazione `20261112-add-dp638-daily-machine.sql` crea quattro tabelle
+additive. La migrazione `20261204-converge-dp638-daily-machine.sql` converte lo
+schema storico del MiniPC. La migrazione `20261209-dp638-single-model-verdict.sql`
+allinea il contratto dei verdetti alla decisione owner del 4 dicembre:
 
 | Tabella | Dati |
 |---|---|
@@ -68,10 +71,16 @@ Le dichiarazioni fattuali possono avere uno dei seguenti valori:
 | CONTRADICTORY_WITH_ITSELF | In contraddizione con sé stesso |
 
 `claim_nature` è obbligatorio e non ha un valore predefinito. Le opinioni sono
-registrate con claim_nature = OPINION e non possono avere
-una riga in daily_verdict. La chiave esterna composta e il controllo nel
-metodo save_verdict applicano questa distinzione anche a livello di database
-e di store.
+registrate con `claim_nature = OPINION` e non possono avere una riga in
+`daily_verdict`. Un fatto ordinario richiede un solo verdetto del modello
+autorizzato `opencode-go/deepseek-v4.1-flash`, seguito dalla review autenticata
+`dp-auto`. La riga usa `agreement = SINGLE_MODEL`, `model_calls = 1` e
+`check_pass = NULL`; la ricevuta del provider deve dimostrare la chiamata sul
+gateway CLIProxyAPI locale. I vecchi valori `AGREE` e `DISAGREE` restano validi
+per i record storici a due passaggi. `NOT_VERIFIABLE` e
+`CONTRADICTORY_WITH_ITSELF` vengono persistiti ma passano a `HELD_NO_VERDICT`:
+non sono pubblicabili e richiedono il processo aggiuntivo `2+1`. Nessun caso
+incerto viene promosso automaticamente.
 
 ## Contratti di lettura
 
@@ -99,7 +108,8 @@ DailyStore espone letture esplicite:
   non cambia alcuna riga; una ripetizione non modifica il motivo registrato.
   Rileggere read_statement per confermare stato e riferimento (nuova cattura
   o evento). Per una nuova dichiarazione si riparte da una cattura valida;
-- read_verdict restituisce evidenze e i due passaggi;
+- read_verdict restituisce evidenze, il verdetto del modello, la ricevuta e
+  l'eventuale secondo passaggio storico;
 - read_run restituisce stato, contatori e rapporto della corsa;
 - statement_count restituisce un conteggio per data.
 
@@ -110,24 +120,22 @@ Nessun metodo dello store genera o scrive la proiezione pubblica.
 
 ## Prova locale della migrazione
 
-Applicare la migrazione soltanto a un database PostgreSQL usa-e-getta che
+Applicare le migrazioni soltanto a un database PostgreSQL usa-e-getta che
 contenga le tabelle esistenti source, content_item e content_capture definite
 nello schema di base. Preparare una cattura già autorizzata con diritti
 CLEARED, hold NONE e retention durevole, usando una fonte diversa da public_rss.
 
-Poi applicarla due volte con psql -v ON_ERROR_STOP=1 -f
-db/migrations/20261112-add-dp638-daily-machine.sql. Inserire un record di prova
-in daily_capture collegato a content_capture e nelle altre tabelle, ripetere la
-migrazione e confrontare gli identificatori, i conteggi e gli hash. Non applicare questa
-migrazione al database del MiniPC in questa fase.
+Poi applicarle in ordine con `psql -v ON_ERROR_STOP=1 -f`. Inserire un record di
+prova collegato a `content_capture`, salvare un verdetto `SINGLE_MODEL` con
+`check_pass` nullo e verificare il readback. Non usare il database live per
+passare i test. Sul MiniPC, la migrazione di produzione richiede prima un
+backup completo verificato e il confronto dello schema corrente.
 
-Il resoconto di lettura del MiniPC del 12 novembre riportava già 28 righe in
-`daily_capture`, 57 in `daily_statement` e 51 in `daily_verdict`, e indicava che
-la migrazione precedente era stata applicata in produzione. Questa prova non
-è stata ripetuta in questa attività e nessuna migrazione è stata applicata al
-MiniPC. `IF NOT EXISTS` non corregge tabelle già presenti con colonne o vincoli
-diversi: prima di un futuro rilascio occorre confrontare lo schema e i dati
-esistenti e preparare una migrazione di convergenza separata se necessario.
+La migrazione `20261209` modifica soltanto i vincoli di `daily_verdict`:
+`check_pass` diventa nullable, `model_calls` ammette 1 e il vincolo sulla forma
+impone coerenza tra `SINGLE_MODEL` e i vecchi record a due passaggi. Non cambia
+righe esistenti. `IF NOT EXISTS` non corregge tabelle già presenti con colonne o
+vincoli diversi: leggere lo schema live prima di applicarla.
 
 Il backup e il restore drill includono tutte e quattro le nuove tabelle. Il
 timer giornaliero, l'invio di riepiloghi e la pubblicazione restano fuori da
@@ -238,14 +246,54 @@ sull'esatto hash e tipo del corpo. Poi applica la privacy sui campi pubblicati,
 il controllo del rischio alto e la sospensione da contestazione, e firma un
 evento di revisione con la credenziale locale `dp-auto`.
 
-Solo le opinioni vengono riviste e pubblicate in questa fase: l'etichetta è
-Opinione e la motivazione dice che è un giudizio, non un fatto controllabile.
-Una dichiarazione `FACTUAL` resta privata finché non esistono i due passaggi
-indipendenti di `daily_verdict`; il codice rifiuta la riga con
-`DP_AUTO_FACTUAL_LANE_PENDING` invece di etichettare come opinione un fatto.
-I rifiuti non cancellano nulla: la riga resta nel database privato con il suo
-motivo e il timer successivo la ritenta. Il percorso del Senato resta invariato
-e continua a produrre lo stesso dossier.
+Le opinioni mantengono l'etichetta Opinione e una motivazione che le descrive
+come giudizi, non come fatti controllabili. Una dichiarazione `FACTUAL` viene
+considerata soltanto se esistono il verdetto del modello autorizzato, la
+ricevuta provider riuscita, le evidenze ufficiali e il record `SINGLE_MODEL`.
+`dp-auto` applica poi privacy, rischio e contestazioni e firma la review. I
+verdetti incerti passano a `HELD_NO_VERDICT`; gli altri fatti senza un piano di
+evidenze ufficiali supportato restano fuori dalla proiezione. I rifiuti non
+cancellano nulla. Il percorso del Senato resta invariato.
+
+### Verifica fattuale automatica
+
+Il lane accetta i tipi fattuali del vocabolario canonico; esclude giudizi,
+generalizzazioni retoriche, previsioni elettorali e attribuzioni di motivazioni.
+Un tipo ammesso non basta da solo: senza un template di evidenze supportato il
+candidato resta in HOLD. Il modello ordinario è sempre uno solo:
+`opencode-go/deepseek-v4.1-flash`. Soltanto i casi incerti richiedono il processo
+aggiuntivo `2+1` e rimangono in HOLD; non esiste una doppia verifica universale.
+
+La validazione delle prove richiede da due a dodici record ufficiali, URL e hash
+univoci, almeno due `source_id`, editori distinti e gruppi di provenienza
+dichiarati. Più endpoint dello stesso editore/API non costituiscono conferme
+indipendenti. Editori distinti sono riscontri cross-publisher, non indipendenza
+automatica: la metodologia condivisa deve essere esplicitata e non conteggiata
+due volte. Il dossier pubblico conserva riferimenti e hash, non copia i corpi.
+
+Il precedente candidato sull'appartenenza dei tre partiti del centrodestra
+italiano non ha un template daily supportato e resta in HOLD. Le query Europarl
+generiche rimangono disponibili per la ricerca, ma non sono un percorso di
+verdetto automatico finché non esiste un piano con editori indipendenti.
+
+Il template operativo aggiunto per dicembre 2026 riguarda la dichiarazione
+sugli sbarchi. Acquisisce il cruscotto del Ministero dell'Interno al 30 novembre
+2023 (152.272 arrivi gennaio-novembre), il cruscotto al 30 novembre 2026
+(29.170 nello stesso periodo) e il rapporto UNHCR di ottobre 2026 (26.808
+arrivi gennaio-ottobre). I primi due valori Ministero danno una diminuzione
+omogenea dell'80,84%. Il rapporto UNHCR dichiara come fonti sia il Ministero
+dell'Interno sia il monitoraggio UNHCR: è registrato in un gruppo di provenienza
+distinto come corroborazione cross-publisher, non come misurazione pienamente
+indipendente. Il prompt vieta il doppio conteggio. I PDF sono acquisiti con
+`SafeEvidenceFetcher`, hashati
+integralmente e il solo testo della prima pagina è estratto con `pdftotext
+-layout` entro il limite di un megabyte. Se il PDF, il parser, il valore atteso
+o una delle fonti non sono disponibili, non viene chiamato il modello e il caso
+resta in HOLD. Il template è limitato a dichiarazioni di dicembre 2026; periodi
+successivi richiedono fonti aggiornate e un template versionato.
+Il salvataggio del verdetto è rifiutato se la spiegazione non riconosce il
+riscontro UNHCR e la sua base dati mista; il dossier pubblico conserva gruppo
+di provenienza e nota metodologica per ciascun riscontro.
 
 ### Il pilota del Senato legge la cattura durevole
 
@@ -271,13 +319,16 @@ dedicata; finché non c'è, restano privati.
 
 ### La catena delle 29 fonti
 
-`dichiarazioni_pubbliche.daily_machine` chiude il giro che mancava: legge le 29
-fonti di `config/daily-sources.v1.json`, e per ogni contenuto nuovo crea la riga
+`dichiarazioni_pubbliche.daily_machine` legge le 29 fonti di
+`config/daily-sources.v1.json` e, per ogni contenuto nuovo, crea la riga
 `source` e `content_item`, registra l'autorità di rilevanza
 (`DOCUMENTED_PUBLIC_ACTIVITY`), registra il record diritti privato della fonte,
-cattura il corpo durevole e ne estrae le citazioni esatte. Il servizio di
-rilascio lo esegue prima dell'export; se il modello o una fonte tace, la corsa
-del sito continua e resta nel giornale `DP638_DAILY_INTAKE_DEGRADED`.
+cattura il corpo durevole e ne estrae le citazioni esatte. Prima dell'export
+considera anche i candidati fattuali del giorno: i contenuti già catturati non
+vengono riacquisiti, i fatti senza evidenze supportate restano HOLD e quelli
+verificati passano a `dp-auto`. Il giornale `daily_run` conserva la cronologia
+delle ripetizioni della stessa data. Se una fonte o il modello non risponde,
+la corsa registra il degrado senza inventare un verdetto.
 
 - **Modello**: CLIProxyAPI sul MiniPC, solo loopback `http://127.0.0.1:8317/v1`,
   `opencode-go/deepseek-v4.1-flash`. La chiave non sta in un file: il servizio la
@@ -285,7 +336,8 @@ del sito continua e resta nel giornale `DP638_DAILY_INTAKE_DEGRADED`.
   un id di modello diverso da quello richiesto fanno fallire la chiamata
   (`DP638_MODEL_ROUTE_NOT_LOOPBACK`, `DP638_MODEL_ROUTE_MISMATCH`). Il gateway
   risponde con l'id a monte senza prefisso del fornitore: è ammesso solo
-  `<fornitore>/<id>`.
+  `<fornitore>/<id>`. Un fatto ordinario usa un solo modello e una sola
+  operazione `VERDICT`; il secondo controllo `2+1` è riservato ai casi incerti.
 - **Diritti**: decisione owner del 4 dicembre 2026 (RSS e YouTube, citazione
   testuale con link, autore, data e fonte). Il record privato vale un anno,
   policy `dp638-public-feed-owner-20261204`, usi `FETCH`, `STORE_BODY`,
@@ -304,13 +356,20 @@ del sito continua e resta nel giornale `DP638_DAILY_INTAKE_DEGRADED`.
   [guida EJS ufficiale](https://github.com/yt-dlp/yt-dlp/wiki/EJS).
 - **Quanti al giorno**: `limits.max_items_per_run` in
   `config/daily-sources.v1.json` è 30 dal 4 dicembre 2026. Con 20 il primo giro
-  reale ha pubblicato 2 dossier, con 30 la media sale a 5; il tetto resta sotto i
-  40 minuti di `TimeoutStartSec`. Il timer delle 12:00 esegue il servizio una
-  volta al giorno, quindi il numero del giorno è quello che quel giro produce.
+  reale ha pubblicato 2 dossier, con 30 la media sale a 5. Il servizio comprende
+  anche la proiezione editoriale dei candidati degli ultimi 30 giorni (fino a 500
+  righe). Il 10 dicembre l'acquisizione è terminata in circa 33 minuti, ma il
+  vecchio limite di 40 minuti è scaduto durante la proiezione. `TimeoutStartSec`
+  è quindi 90 minuti. È un limite runtime, non un'autorizzazione a saltare i gate:
+  fatti senza verdetto e candidati già bloccati dal preflight privacy vengono
+  saltati prima della lettura dei corpi privati. Il timer delle 12:00 esegue il
+  servizio una volta al giorno, quindi il numero del giorno è quello che quel
+  giro produce.
 - **Pubblicazione**: invariata. `dp-auto` in `daily_source_editor` rilegge la
   cattura, l'offset esatto, la persona, il link HTTPS, la data, i diritti
-  correnti, la privacy e le contestazioni; solo le opinioni ottengono il
-  dossier.
+  correnti, la privacy e le contestazioni; pubblica le opinioni e i fatti che
+  hanno superato verdetto singolo autorizzato, ricevuta, evidenze e review
+  autenticata. I casi incerti restano privati.
 
 ### Perdita accidentale di un corpo
 
