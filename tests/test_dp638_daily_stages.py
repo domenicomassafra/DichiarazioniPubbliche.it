@@ -261,9 +261,9 @@ class DailyStageTest(unittest.TestCase):
             policy_version="private-rights-record-v1",
         )
         with (
-            patch("dichiarazioni_pubbliche.daily_verdict.PrivateRightsRegistryStore") as registry,
+            patch("dichiarazioni_pubbliche.daily_verdict_batch.PrivateRightsRegistryStore") as registry,
             patch(
-                "dichiarazioni_pubbliche.daily_verdict._captured_text",
+                "dichiarazioni_pubbliche.daily_verdict_batch._captured_text",
                 side_effect=CapturePipelineError("BODY_FILE_MISSING"),
             ),
         ):

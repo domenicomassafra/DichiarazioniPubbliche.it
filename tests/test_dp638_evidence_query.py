@@ -64,7 +64,7 @@ class EvidenceQueryTest(unittest.TestCase):
             )
 
     def test_italy_sea_arrivals_evidence_is_extracted_with_declared_cross_publisher_provenance(self):
-        from dichiarazioni_pubbliche.daily_verdict import _italy_sea_arrivals_evidence
+        from dichiarazioni_pubbliche.daily_verdict_evidence import _italy_sea_arrivals_evidence
 
         with tempfile.TemporaryDirectory(prefix="[PROVA dp638-pdf-evidence-unit]-") as directory:
             class FakeFetcher:
@@ -109,8 +109,8 @@ class EvidenceQueryTest(unittest.TestCase):
                 return SimpleNamespace(returncode=0, stdout=text.encode("utf-8"))
 
             with (
-                patch("dichiarazioni_pubbliche.daily_verdict.SafeEvidenceFetcher", return_value=FakeFetcher()),
-                patch("dichiarazioni_pubbliche.daily_verdict.subprocess.run", side_effect=fake_pdftotext),
+                patch("dichiarazioni_pubbliche.daily_verdict_evidence.SafeEvidenceFetcher", return_value=FakeFetcher()),
+                patch("dichiarazioni_pubbliche.daily_verdict_evidence.subprocess.run", side_effect=fake_pdftotext),
             ):
                 evidence = _italy_sea_arrivals_evidence("2026-12-10")
 
@@ -123,7 +123,7 @@ class EvidenceQueryTest(unittest.TestCase):
 
     def test_italy_sea_arrivals_route_is_bound_to_speaker_and_quote(self):
         with patch(
-            "dichiarazioni_pubbliche.daily_verdict._italy_sea_arrivals_evidence",
+            "dichiarazioni_pubbliche.daily_verdict_evidence._italy_sea_arrivals_evidence",
             return_value=[{"id": "evidence:arrivals"}],
         ) as plan:
             evidence = evidence_for_statement({
