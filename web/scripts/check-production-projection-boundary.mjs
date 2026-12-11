@@ -14,10 +14,11 @@ const {
   DICHIARAZIONI_PUBBLICHE_PUBLIC_PROJECTION_PATH: _configuredPath,
   DICHIARAZIONI_PUBBLICHE_ALLOW_DEMO_PROJECTION: _demoFlag,
   DICHIARAZIONI_PUBBLICHE_STUDIO_FIXTURE_ONLY: _studioFlag,
+  DICHIARAZIONI_PUBBLICHE_BUILD_GIT_SHA: _buildSha,
   ...cleanEnv
 } = process.env;
 
-function build(projectionPath, outputName, demoMode = false) {
+function build(projectionPath, outputName, demoMode = false, extraEnv = {}) {
   return spawnSync("npm", ["run", "build", "--", "--outDir", join(directory, outputName)], {
     cwd: root,
     encoding: "utf8",
@@ -25,6 +26,7 @@ function build(projectionPath, outputName, demoMode = false) {
       ...cleanEnv,
       DICHIARAZIONI_PUBBLICHE_PUBLIC_PROJECTION_PATH: projectionPath,
       ...(demoMode ? { DICHIARAZIONI_PUBBLICHE_ALLOW_DEMO_PROJECTION: "1" } : {}),
+      ...extraEnv,
     },
   });
 }
@@ -163,7 +165,38 @@ try {
   assert.notEqual(tamperRejected.status, 0, "tampered legacy v2 fingerprint was accepted");
   assert.match(output(tamperRejected), /Public projection fingerprint does not match/);
 
-  console.log("production-projection-boundary PASS (renamed demo refused, opt-in demo noindex, empty six-route sitemap/index, Studio bundle excluded, independent preflight with wrong-hash rejection, legacy hash and count tamper rejected)");
+  const releaseBuild = build(emptyProjection, "release-analytics", false, {
+    DICHIARAZIONI_PUBBLICHE_BUILD_GIT_SHA: "0".repeat(40),
+  });
+  assert.equal(releaseBuild.status, 0, `release analytics build failed: ${output(releaseBuild)}`);
+  for (const pubRoute of ["index.html", "esplora/index.html", "metodo/index.html"]) {
+    const html = await readFile(join(directory, "release-analytics", pubRoute), "utf8");
+    assert.match(
+      html,
+      /<script\s+defer\s+src="https:\/\/analytics\.domenicomassafra\.it\/script\.js"\s+data-website-id="e12c1b81-1786-42c7-a0ce-7e53a5ec0669"><\/script>/,
+      `${pubRoute}: missing Umami script in release build`,
+    );
+  }
+  for (const privateRoute of ["privacy/index.html", "segnalazioni/index.html", "accedi/index.html", "account/index.html"]) {
+    const html = await readFile(join(directory, "release-analytics", privateRoute), "utf8");
+    assert.doesNotMatch(
+      html,
+      /analytics\.domenicomassafra\.it\/script\.js|data-website-id/,
+      `${privateRoute}: private page must not load Umami analytics`,
+    );
+  }
+  const demoWithSha = build(copiedFixture, "demo-with-sha", true, {
+    DICHIARAZIONI_PUBBLICHE_BUILD_GIT_SHA: "0".repeat(40),
+  });
+  assert.equal(demoWithSha.status, 0, `demo build with sha failed: ${output(demoWithSha)}`);
+  assert.doesNotMatch(
+    await readFile(join(directory, "demo-with-sha/index.html"), "utf8"),
+    /analytics\.domenicomassafra\.it/,
+    "demo build must never load Umami analytics",
+  );
+  assert.doesNotMatch(homepage, /analytics\.domenicomassafra\.it/, "local build without release SHA must stay offline");
+
+  console.log("production-projection-boundary PASS (renamed demo refused, opt-in demo noindex, empty six-route sitemap/index, Studio bundle excluded, independent preflight with wrong-hash rejection, legacy hash and count tamper rejected, release Umami scope verified)");
 } finally {
   await rm(directory, { recursive: true, force: true });
 }
