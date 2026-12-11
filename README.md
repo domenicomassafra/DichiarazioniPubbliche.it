@@ -114,13 +114,17 @@ fonte. In caso di errore indica file, riga e campo ed esce con errore
 dopo aver controllato gli altri file. Il riepilogo non contiene testo,
 persone o URL delle dichiarazioni.
 
-Sul MiniPC il timer utente `dichiarazioni-pubbliche-source-poll-daily.timer`
-usa il registro fonti esistente dalle 08:00, ora italiana. Il servizio
-controlla anche i lotti in
+Sul MiniPC il servizio `dichiarazioni-pubbliche-source-poll-daily.service`
+controlla i lotti in
 `${XDG_STATE_HOME:-$HOME/.local/state}/dichiarazioni-pubbliche/statement-inbox`,
-che systemd crea con accesso privato. Usa SSH per trasferire i file con
-permessi `0600`. Il timer recupera le corse saltate e comunica
-l'esito a Healthchecks. La raccolta pianificata ha budget pari a zero.
+che systemd crea con accesso privato; usa SSH per trasferire i file con permessi
+`0600`. Il suo timer delle 08:00 è spento dalla consolidazione DP-638: la corsa
+delle 12:00 copre scoperta, cattura e verdetti, e la raccolta pianificata ha
+budget pari a zero. Quando arriva un lotto, il servizio si avvia a mano:
+
+```bash
+systemctl --user start dichiarazioni-pubbliche-source-poll-daily.service
+```
 
 Una riga ben formata resta in attesa. Per pubblicarla, il percorso
 esistente richiede la corrispondenza delle parole con la fonte, la prova

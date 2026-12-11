@@ -158,12 +158,34 @@ dossier sono ancora identici a quelli autorizzati nella nuova. Il Mac Studio
 serve per la compilazione quando il contenuto o il commit cambiano.
 
 Il timer nativo gira alle 12:00 Europe/Rome. Dopo la promozione del codice
-approvato nel mirror e l'installazione delle unità versionate, eseguire
-`systemctl --user enable --now dichiarazioni-pubbliche-public-release.timer`.
+approvato nel mirror, installare le unità versionate e portare i timer allo
+stato dichiarato con un solo passo:
+
+```bash
+deploy/ops/install_units.sh
+```
+
+Lo script copia `deploy/systemd/*.service` e `*.timer` in
+`~/.config/systemd/user/`, esegue `daemon-reload`, abilita `health` (ogni 15
+minuti) e `public-release` (12:00), disabilita `source-poll`, `source-poll-daily`
+e `worker`, impone al controllo Healthchecks periodo 20 minuti e tolleranza 5
+minuti, e rilegge ogni stato, compreso il prossimo evento di ogni timer attivo:
+se uno non torna esce con errore. Nessuna delle unità va abilitata a mano, e
+copiare i file senza eseguirlo lascia i timer spenti (successo il 10/12:
+`health` è rimasto `disabled` e il controllo è andato DOWN 25 ore dopo).
+
 L'abilitazione del timer non richiede un avvio manuale: la prima corsa è quella
 naturale delle 12:00 Europe/Rome. Avviare il servizio fuori orario soltanto
 quando una issue o un'istruzione dell'owner autorizza esplicitamente quella
 corsa.
+
+Il periodo del controllo `dichiarazioni-pubbliche-health` non è un dettaglio:
+`hc-ok@` crea il check con `?create=1`, quindi con il valore predefinito di un
+giorno e un'ora di tolleranza. Con il digest ogni 15 minuti un timer spento
+resterebbe invisibile per 25 ore; `deploy/ops/healthcheck_setup.py` porta il
+check a 20 minuti più 5 di tolleranza e lo rilegge. Il catalogo ControlCenter
+esclude per decisione i quattro controlli di Dichiarazioni Pubbliche: il nome
+leggibile di questo check lo impone `healthcheck_setup.py`.
 
 Per la prima build di un nuovo commit passare `DP638_RELEASE_GIT_SHA` al
 gestore systemd una volta. Il commit deve già essere in `origin/main` sul Mac

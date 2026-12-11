@@ -2,8 +2,12 @@
 Description=Refresh Dichiarazioni Pubbliche private runtime health digest
 
 [Timer]
-OnBootSec=5min
-OnUnitActiveSec=15min
+# OnCalendar, not OnUnitActiveSec: a daemon-reload after copying the units
+# clears the triggered unit's timestamps, and OnUnitActiveSec then has no base
+# ("NextElapseUSecMonotonic=infinity" with the timer still "active"): the digest
+# never ran again and only the 25-hour Healthchecks period noticed. Persistent
+# catches a tick missed while the MiniPC was off.
+OnCalendar=*:0/15
 Persistent=true
 Unit=dichiarazioni-pubbliche-health.service
 

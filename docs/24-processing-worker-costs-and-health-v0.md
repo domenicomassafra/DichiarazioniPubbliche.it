@@ -213,14 +213,42 @@ Claim runtime proof aggiuntivo:
 
 ## User services attivi
 
-Sul MiniPC sono enabled + active:
+Stato verificato l'11 dicembre 2026 sul MiniPC consumer. `deploy/ops/install_units.sh`
+copia le unità versionate e porta i timer esattamente a questo stato, poi lo
+rilegge:
 
-- dichiarazioni-pubbliche-source-poll.timer;
-- dichiarazioni-pubbliche-worker.timer;
-- dichiarazioni-pubbliche-health.timer.
+- enabled + active: `dichiarazioni-pubbliche-health.timer` (ogni 15 minuti) e
+  `dichiarazioni-pubbliche-public-release.timer` (ogni giorno 12:00 Europe/Rome);
+- disabled + inactive: `dichiarazioni-pubbliche-source-poll.timer`,
+  `dichiarazioni-pubbliche-source-poll-daily.timer` e
+  `dichiarazioni-pubbliche-worker.timer`.
 
-Cadence: source poll circa 5 minuti + jitter, worker circa 2 minuti + jitter,
-health digest 15 minuti.
+Dalla consolidazione DP-638 la corsa delle 12:00 esegue scoperta, cattura,
+verdetti e pubblicazione in un solo passaggio, e la queue PostgreSQL non ha
+produttori attivi (0 job in coda all'11/12/2026): i tre timer possono restare
+spenti senza perdere lavoro. Vanno riaccesi, insieme a un controllo
+Healthchecks, appena una lane scrive di nuovo in `job_queue` o arriva un lotto
+da elaborare; per i lotti si può anche avviare a mano
+`systemctl --user start dichiarazioni-pubbliche-source-poll-daily.service`.
+
+Le cadence di circa 5 minuti per il source poll e 2 minuti per il worker
+descritte nelle sezioni sopra sono storiche (v0, settembre 2026) e non
+descrivono la macchina attuale.
+
+Il controllo Healthchecks `dichiarazioni-pubbliche-health` deve avere periodo 20
+minuti e tolleranza 5 minuti: `hc-ok@` crea il check con i valori predefiniti di
+un giorno e un'ora, che con un digest ogni 15 minuti mostrerebbero un timer
+spento solo dopo 25 ore. `deploy/ops/healthcheck_setup.py` impone i valori e li
+rilegge; `install_units.sh` lo esegue a ogni installazione.
+
+Il timer del digest usa `OnCalendar=*:0/15` con `Persistent=true`. Non usa
+`OnUnitActiveSec`: dopo una copia delle unità e un `daemon-reload` quella
+pianificazione perde la base del servizio attivato e il timer resta `active`
+senza prossimo evento (`NextElapseUSecMonotonic=infinity`), quindi non parte più
+e nessuno se ne accorge. Vale anche per i tre timer spenti qui sopra: chi li
+riaccende deve rileggere il prossimo evento (`systemctl --user list-timers`), non
+solo `is-active`. `install_units.sh` riavvia i timer attivi e verifica proprio il
+prossimo evento.
 
 ## Blocker reali rimasti
 
