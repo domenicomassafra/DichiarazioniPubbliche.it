@@ -74,6 +74,12 @@ class PhraseVerdictContractTests(unittest.TestCase):
         for code, (payload, assessment) in cases.items():
             with self.subTest(code=code), self.assertRaisesRegex(pv.PhraseVerdictRefused, code):
                 pv.validate_model_answer(payload, assessment=assessment)
+        for hold in ("CONFLICTING_EVIDENCE", "ACCESS_OR_RIGHTS_BLOCKED", "NEEDS_REVIEW", ""):
+            # Codex review round 2: conflicting sources are a HOLD, not "Non verificabile".
+            with self.subTest(hold=hold), self.assertRaisesRegex(pv.PhraseVerdictRefused,
+                                                                 "EVIDENCE_HOLD"):
+                pv.validate_model_answer(answer(verdict="NOT_VERIFIABLE"),
+                                         assessment=checked(status=hold))
         weak = checked(status="INSUFFICIENT_PRIMARY_SOURCE")
         verdict = pv.validate_model_answer(answer(verdict="NOT_VERIFIABLE"), assessment=weak)
         self.assertEqual(verdict.code, "NOT_VERIFIABLE")

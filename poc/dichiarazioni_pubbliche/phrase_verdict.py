@@ -22,6 +22,12 @@ PHRASE_VERDICT_LABELS: Mapping[str, str] = {
 }
 PHRASE_VERDICTS = frozenset(PHRASE_VERDICT_LABELS)
 MAX_EXPLANATION_CHARS = 4000
+# Sets NOT_VERIFIABLE may rest on. Conflicts, blocked access, unresolved identity or
+# derivation and pending review are HOLDs, never a verdict (ADR 0012, point 5).
+NOT_VERIFIABLE_BASES = frozenset({
+    "SUFFICIENT_FOR_RULE", "INSUFFICIENT_PRIMARY_SOURCE", "INSUFFICIENT_INDEPENDENCE",
+    "TEMPORAL_MISMATCH", "SCOPE_MISMATCH",
+})
 # Stage 2 adds this rationale code once every counted item's bytes matched its SHA-256.
 HASH_VERIFIED_MARK = "PRIMARY_EVIDENCE_HASHES_VERIFIED"
 
@@ -69,7 +75,10 @@ def validate_model_answer(payload: object, *, assessment: Any) -> PhraseVerdict:
         raise PhraseVerdictRefused("PHRASE_VERDICT_EVIDENCE_MISSING")
     if HASH_VERIFIED_MARK not in tuple(getattr(assessment, "rationale_codes", ())):
         raise PhraseVerdictRefused("PHRASE_VERDICT_EVIDENCE_HASHES_UNVERIFIED")
-    if code != "NOT_VERIFIABLE" and getattr(assessment, "status", "") != "SUFFICIENT_FOR_RULE":
+    status = getattr(assessment, "status", "")
+    if code == "NOT_VERIFIABLE" and status not in NOT_VERIFIABLE_BASES:
+        raise PhraseVerdictRefused("PHRASE_VERDICT_EVIDENCE_HOLD")
+    if code != "NOT_VERIFIABLE" and status != "SUFFICIENT_FOR_RULE":
         raise PhraseVerdictRefused("PHRASE_VERDICT_EVIDENCE_INSUFFICIENT")
     allowed = set(getattr(assessment, "qualifying_evidence_ids", ()))
     if not set(refs) <= allowed:
