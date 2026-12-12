@@ -1,8 +1,11 @@
+import hashlib
+import json
 import math
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -447,10 +450,7 @@ class WorkerDaemonTests(unittest.TestCase):
         self.assertEqual(summary.blocked, 1)
         self.assertEqual(store.bulk_jobs, [])
         self.assertEqual(store.states["job:CLAIM_EXTRACT"], "BLOCKED")
-        self.assertEqual(
-            store.status_updates[-1][2]["claim_window_materialized"],
-            False,
-        )
+        self.assertEqual(store.status_updates[-1][2]["claim_window_materialized"], False)
 
     def test_claim_parent_fans_out_without_unpriced_remote_canary(self):
         store = FakeStore(
@@ -590,10 +590,7 @@ class WorkerDaemonTests(unittest.TestCase):
         self.assertEqual(len(store.budget_reservations), 1)
         self.assertEqual(store.budget_reservations[0]["job_id"], "job:CLAIM_EXTRACT_WINDOW")
         self.assertEqual(len(store.inserted_claim_rows), 1)
-        self.assertEqual(
-            store.inserted_claim_rows[0]["segment_ids"],
-            ["canonical:0"],
-        )
+        self.assertEqual(store.inserted_claim_rows[0]["segment_ids"], ["canonical:0"])
         self.assertTrue(store.inserted_claim_rows[0]["id"].startswith("claim:"))
         self.assertIsNone(
             store.inserted_claim_rows[0]["temporal_scope"]["statement_date"]
@@ -741,10 +738,7 @@ class WorkerDaemonTests(unittest.TestCase):
         self.assertEqual(store.evidence_links[0]["claim_id"], "claim:a")
         self.assertEqual(store.receipts[-1]["operation"], "EVIDENCE_FETCH")
         self.assertEqual(store.receipts[-1]["estimated_cost_usd"], 0.0)
-        self.assertEqual(
-            store.receipts[-1]["ledger_scope"],
-            {"claim_id": "claim:a"},
-        )
+        self.assertEqual(store.receipts[-1]["ledger_scope"], {"claim_id": "claim:a"})
         self.assertIsNone(store.evidence_rows[0]["excerpt"])
         self.assertEqual(store.evidence_rows[0]["valid_from"], "2026-01-01")
         self.assertEqual(store.evidence_rows[0]["valid_until"], "2026-10-01")
@@ -836,10 +830,7 @@ class WorkerDaemonTests(unittest.TestCase):
         self.assertEqual(call[0], "normattiva-opendata")
         self.assertEqual(call[1], "POST")
         self.assertIn(b'"testoRicerca":"imposta automobilistica"', call[3])
-        self.assertEqual(
-            store.evidence_links[0]["retrieval_method"],
-            "NORMATTIVA_SIMPLE_SEARCH",
-        )
+        self.assertEqual(store.evidence_links[0]["retrieval_method"], "NORMATTIVA_SIMPLE_SEARCH")
 
     def test_evidence_observation_is_always_candidate_on_ingest(self):
         store = FakeStore(
@@ -908,21 +899,15 @@ class WorkerDaemonTests(unittest.TestCase):
                 "metadata": {"evidence_source_id": "istat-sdmx"},
             }
         ]
-        summary = self.make_worker(store).run(1)
+        sha = hashlib.sha256(b"istat").hexdigest()  # DP-638: hash-checked evidence only
+        store.run = lambda sql, ids: json.dumps({"evidence:a": sha})
+        body = SimpleNamespace(read_bytes=lambda: b"istat")
+        cache = SimpleNamespace(body_path=lambda digest: body)
+        summary = self.make_worker(store, evidence_fetcher=SimpleNamespace(cache=cache)).run(1)
         self.assertEqual(summary.completed, 1)
-        self.assertEqual(
-            store.evidence_set_assessments[0]["assessment"],
-            "SUFFICIENT_FOR_RULE",
-        )
+        self.assertEqual(store.evidence_set_assessments[0]["assessment"], "SUFFICIENT_FOR_RULE")
         self.assertEqual(store.verification_runs[0]["assessment"], "SUPPORTED")
-        self.assertEqual(
-            store.finding_drafts[0]["publication_status"],
-            "POLICY_HOLD",
-        )
-        self.assertNotEqual(
-            store.finding_drafts[0]["publication_status"],
-            "PUBLISH",
-        )
+        self.assertEqual(store.finding_drafts[0]["publication_status"], "POLICY_HOLD")
 
     def test_verification_without_approved_observation_needs_more_evidence(self):
         store = FakeStore(
@@ -1009,15 +994,9 @@ class WorkerDaemonTests(unittest.TestCase):
         summary = self.make_worker(store).run(1)
         self.assertEqual(summary.completed, 1)
         self.assertEqual(store.followups[0]["job_type"], "VERIFY_CLAIM")
-        self.assertEqual(
-            store.followups[0]["payload"]["reanalysis_trigger_id"],
-            "reanalysis:a",
-        )
+        self.assertEqual(store.followups[0]["payload"]["reanalysis_trigger_id"], "reanalysis:a")
         self.assertEqual(store.latest_finding, "finding:old")
-        self.assertEqual(
-            store.reanalysis_transitions[-1][1],
-            "ENQUEUED",
-        )
+        self.assertEqual(store.reanalysis_transitions[-1][1], "ENQUEUED")
 
     def test_members_only_holds(self):
         candidate = VideoCandidate(
@@ -1228,10 +1207,7 @@ class WorkerDaemonTests(unittest.TestCase):
         summary = self.make_worker(store).run(1)
         self.assertEqual(summary.blocked, 1)
         self.assertEqual(store.states["job:TRANSCRIPT_ACQUIRE_ASR"], "BLOCKED")
-        self.assertEqual(
-            store.status_updates[-1][2]["runtime_blocker"],
-            "GROQ_API_KEY_MISSING",
-        )
+        self.assertEqual(store.status_updates[-1][2]["runtime_blocker"], "GROQ_API_KEY_MISSING")
 
     def test_unknown_job_type_fails_closed(self):
         store = FakeStore([job("DO_SOMETHING_UNKNOWN")])
