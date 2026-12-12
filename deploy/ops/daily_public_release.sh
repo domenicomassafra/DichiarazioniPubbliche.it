@@ -117,7 +117,8 @@ BUILD
 
 source="$scratch/build/source"
 release stage --source "$source" --static "$source/web/dist" --projection "$scratch/projection" \
-  --git-sha "$sha" --rights-epoch-ref "dp638-production-revalidation:$first_dataset" > "$scratch/staged.json"
+  --git-sha "$sha" --rights-epoch-ref "dp638-production-revalidation:$first_dataset" > "$scratch/staged.json" \
+  || { cat "$scratch/staged.json" >&2; exit 1; }  # the FAIL reason is printed on stdout
 candidate="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["release_id"])' < "$scratch/staged.json")"
 
 # Publication reviews, rights and challenges may change during the build.
