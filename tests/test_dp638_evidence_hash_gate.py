@@ -1,14 +1,16 @@
 """DP-638 refusal proof 1: primary evidence with a missing or wrong hash cannot count."""
 import hashlib
+import json
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "poc"))
 
 from dichiarazioni_pubbliche.evidence_hash_gate import (  # noqa: E402
-    HASH_NEED_REASON, HASH_VERIFIED_MARK, CapturedEvidence, assess_with_verified_hashes, hash_rejection,
+    HASH_NEED_REASON, HASH_VERIFIED_MARK, CapturedEvidence, captured_from_cache, assess_with_verified_hashes, hash_rejection,
 )
 from dichiarazioni_pubbliche.source_intelligence import (  # noqa: E402
     evidence_item_from_row, load_source_intelligence_contract,
@@ -108,6 +110,23 @@ class EvidenceHashGateTests(unittest.TestCase):
         self.assertEqual(len({plain.id, checked.id, missing.id, wrong.id}), 4)
         self.assertNotEqual(plain.input_fingerprint, checked.input_fingerprint)
         self.assertIn(HASH_VERIFIED_MARK, checked.rationale_codes)
+
+    def test_cache_reader_pairs_recorded_hash_with_cached_bytes(self):
+        good = hashlib.sha256(BODY).hexdigest()
+        store = SimpleNamespace(run=lambda sql, ids: json.dumps(
+            {"e:1": good, "e:2": None, "e:3": "0" * 64}))
+        files = {good: BODY}
+        cache = SimpleNamespace(body_path=lambda sha: SimpleNamespace(
+            is_file=lambda: sha in files, read_bytes=lambda: files[sha]))
+        got = captured_from_cache(store, cache, ["e:3", "e:1", "e:2", "e:4"])
+        self.assertIsNone(hash_rejection(got["e:1"], "e:1"))
+        self.assertEqual(hash_rejection(got["e:2"], "e:2"), "EVIDENCE_HASH_MISSING")
+        self.assertEqual(hash_rejection(got["e:3"], "e:3"), "EVIDENCE_BODY_MISSING")
+        self.assertEqual(hash_rejection(got["e:4"], "e:4"), "EVIDENCE_HASH_MISSING")
+        # Refusal: without an evidence cache nothing can be verified.
+        none = captured_from_cache(store, None, ["e:1"])
+        self.assertEqual(hash_rejection(none["e:1"], "e:1"), "EVIDENCE_BODY_MISSING")
+        self.assertEqual(captured_from_cache(store, cache, []), {})
 
     def test_hash_rejection_reasons(self):
         good = hashlib.sha256(BODY).hexdigest()

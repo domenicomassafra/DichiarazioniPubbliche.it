@@ -93,7 +93,32 @@ def assess_with_verified_hashes(
     )
 
 
+_EVIDENCE_HASHES_SQL = """
+SELECT COALESCE(json_object_agg(id, content_sha256), '{}')
+FROM evidence WHERE id IN (SELECT jsonb_array_elements_text(:'ids'::jsonb));
+"""
+
+
+def captured_from_cache(store: Any, cache: Any, evidence_ids: Iterable[str]) -> dict[str, CapturedEvidence]:
+    """Pair each evidence row's recorded hash with the bytes the evidence cache holds now.
+
+    The cache is content-addressed (EvidenceCache.body_path), so a missing file is
+    a missing body; no cache means nothing can be verified.
+    """
+    ids = sorted(set(evidence_ids))
+    hashes = json.loads(store.run(_EVIDENCE_HASHES_SQL, ids=json.dumps(ids)) or "{}") if ids else {}
+    captured: dict[str, CapturedEvidence] = {}
+    for evidence_id in ids:
+        sha = hashes.get(evidence_id)
+        body = None
+        if cache is not None and isinstance(sha, str) and _SHA256.match(sha):
+            path = cache.body_path(sha)
+            body = path.read_bytes() if path.is_file() else None
+        captured[evidence_id] = CapturedEvidence(evidence_id, sha, body)
+    return captured
+
+
 __all__ = [
-    "CapturedEvidence", "EVIDENCE_HASH_GATE_VERSION", "HASH_NEED_REASON", "HASH_VERIFIED_MARK",
+    "captured_from_cache", "CapturedEvidence", "EVIDENCE_HASH_GATE_VERSION", "HASH_NEED_REASON", "HASH_VERIFIED_MARK",
     "assess_with_verified_hashes", "hash_rejection",
 ]

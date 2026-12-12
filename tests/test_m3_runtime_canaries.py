@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -153,16 +154,16 @@ class M3RuntimeCanaries(unittest.TestCase):
             """
             INSERT INTO content_item(id, canonical_url, title, processing_status)
             VALUES
-              ('content:dp302-canary','https://example.test/dp302','DP302 canary','PROCESSED'),
-              ('content:dp305-canary','https://example.test/dp305','DP305 canary','PROCESSED');
+          ('content:dp302-canary','https://example.test/dp302','DP302 canary','PROCESSED'),
+          ('content:dp305-canary','https://example.test/dp305','DP305 canary','PROCESSED');
             INSERT INTO atomic_claim(id,content_id,normalized_claim,claim_type,temporal_scope,check_worthy,metadata)
             VALUES
-              ('claim:dp302-canary','content:dp302-canary','Synthetic reply target','CURRENT_POLICY','{}'::jsonb,true,'{}'::jsonb),
-              ('claim:dp305-canary','content:dp305-canary','Synthetic rights target','CURRENT_POLICY','{}'::jsonb,true,'{}'::jsonb);
+          ('claim:dp302-canary','content:dp302-canary','Synthetic reply target','CURRENT_POLICY','{}'::jsonb,true,'{}'::jsonb),
+          ('claim:dp305-canary','content:dp305-canary','Synthetic rights target','CURRENT_POLICY','{}'::jsonb,true,'{}'::jsonb);
             INSERT INTO finding(id,claim_id,assessment,rationale,publication_status,policy_version,model_bundle)
             VALUES
-              ('finding:dp302-canary','claim:dp302-canary','UNRESOLVED','Synthetic private intake target','POLICY_HOLD','policy:canary','{}'::jsonb),
-              ('finding:dp305-canary','claim:dp305-canary','UNRESOLVED','Synthetic rights target','PUBLISH','policy:canary','{}'::jsonb);
+          ('finding:dp302-canary','claim:dp302-canary','UNRESOLVED','Synthetic private intake target','POLICY_HOLD','policy:canary','{}'::jsonb),
+          ('finding:dp305-canary','claim:dp305-canary','UNRESOLVED','Synthetic rights target','PUBLISH','policy:canary','{}'::jsonb);
             INSERT INTO evidence(id,canonical_url,source_type)
             VALUES ('evidence:dp305-canary','https://example.test/dp305/evidence','OFFICIAL_RECORD');
             INSERT INTO finding_evidence(finding_id,evidence_id,relation)
@@ -191,63 +192,63 @@ class M3RuntimeCanaries(unittest.TestCase):
             INSERT INTO content_item(id,canonical_url,title,published_at,processing_status)
             VALUES ('content:dp303-canary','https://example.test/dp303','DP303 canary','2026-09-21T10:00:00+00:00','PROCESSED');
             INSERT INTO atomic_claim(
-              id,content_id,speaker_person_id,normalized_claim,claim_type,temporal_scope,
-              check_worthy,extraction_version,metadata
+          id,content_id,speaker_person_id,normalized_claim,claim_type,temporal_scope,
+          check_worthy,extraction_version,metadata
             ) VALUES (
-              'claim:dp303-canary','content:dp303-canary','person:dp303-canary',:'claim',
-              'NUMERIC_STATISTIC','{"statement_date":"2026-09-21"}'::jsonb,true,
-              'candidate-extraction-v1',jsonb_build_object(
-                'speech_mode','DIRECT_UTTERANCE',
-                'context_integrity',jsonb_build_object('state','CLEAR_AUTOMATIC','quote_sha256',:'quote_hash'),
-                -- DP-215 FIELD_MATCH requires all five dimensions. The job
-                -- supplies metric + period; persist the remaining claim scope.
-                'source_requirements',jsonb_build_object(
-                  'unit','percent','population','ALL','geography','IT'),
-                'wording',:'wording'::jsonb
-              )
+          'claim:dp303-canary','content:dp303-canary','person:dp303-canary',:'claim',
+          'NUMERIC_STATISTIC','{"statement_date":"2026-09-21"}'::jsonb,true,
+          'candidate-extraction-v1',jsonb_build_object(
+            'speech_mode','DIRECT_UTTERANCE',
+            'context_integrity',jsonb_build_object('state','CLEAR_AUTOMATIC','quote_sha256',:'quote_hash'),
+            -- DP-215 FIELD_MATCH requires all five dimensions. The job
+            -- supplies metric + period; persist the remaining claim scope.
+            'source_requirements',jsonb_build_object(
+              'unit','percent','population','ALL','geography','IT'),
+            'wording',:'wording'::jsonb
+          )
             );
             INSERT INTO claim_text_provenance(
-              id,claim_id,content_id,person_id,selector_type,quote_sha256,source_sha256,
-              attribution_method,status,source_ref
+          id,claim_id,content_id,person_id,selector_type,quote_sha256,source_sha256,
+          attribution_method,status,source_ref
             ) VALUES (
-              'text-provenance:dp303-canary','claim:dp303-canary','content:dp303-canary',
-              'person:dp303-canary','TEXT_QUOTE_HASH',:'quote_hash',repeat('c',64),
-              'SOURCE_QUOTE','APPROVED','{"url":"https://example.test/dp303"}'::jsonb
+          'text-provenance:dp303-canary','claim:dp303-canary','content:dp303-canary',
+          'person:dp303-canary','TEXT_QUOTE_HASH',:'quote_hash',repeat('c',64),
+          'SOURCE_QUOTE','APPROVED','{"url":"https://example.test/dp303"}'::jsonb
             );
             INSERT INTO evidence(
-              id,canonical_url,publisher,source_type,publication_date,observed_at,
-              content_sha256,reference_period,rights_status,independence_group,metadata
+          id,canonical_url,publisher,source_type,publication_date,observed_at,
+          content_sha256,reference_period,rights_status,independence_group,metadata
             ) VALUES (
-              'evidence:dp303-canary','https://example.test/dp303/evidence','Synthetic Authority',
-              'PRIMARY_OFFICIAL','2026-09-01','2026-09-22T10:00:00+00:00',repeat('a',64),
-              '2026','UNKNOWN','istat-sdmx:2026',
-              '{"evidence_source_id":"istat-sdmx","authoritative":true}'::jsonb
+          'evidence:dp303-canary','https://example.test/dp303/evidence','Synthetic Authority',
+          'PRIMARY_OFFICIAL','2026-09-01','2026-09-22T10:00:00+00:00',encode(sha256('dp303'),'hex'),
+          '2026','UNKNOWN','istat-sdmx:2026',
+          '{"evidence_source_id":"istat-sdmx","authoritative":true}'::jsonb
             );
             INSERT INTO claim_evidence_candidate(
-              claim_id,evidence_id,retrieval_method,retrieval_version,relation_candidate,status,statement_cutoff
+          claim_id,evidence_id,retrieval_method,retrieval_version,relation_candidate,status,statement_cutoff
             ) VALUES (
-              'claim:dp303-canary','evidence:dp303-canary','SYNTHETIC_FIXTURE','fixture-v1',
-              'SUPPORT','APPROVED','2026-09-21'
+          'claim:dp303-canary','evidence:dp303-canary','SYNTHETIC_FIXTURE','fixture-v1',
+          'SUPPORT','APPROVED','2026-09-21'
             );
             INSERT INTO evidence_observation(
-              id,evidence_id,observation_type,metric,value_numeric,unit,reference_period,
-              dimensions,extraction_method,extraction_version,status
+          id,evidence_id,observation_type,metric,value_numeric,unit,reference_period,
+          dimensions,extraction_method,extraction_version,status
             ) VALUES (
-              'observation:dp303-canary','evidence:dp303-canary','NUMERIC_VALUE','tax_rate',10,
-              'percent','2026','{"population":"ALL","geography":"IT"}'::jsonb,
-              'SYNTHETIC_FIXTURE','fixture-v1','APPROVED'
+          'observation:dp303-canary','evidence:dp303-canary','NUMERIC_VALUE','tax_rate',10,
+          'percent','2026','{"population":"ALL","geography":"IT"}'::jsonb,
+          'SYNTHETIC_FIXTURE','fixture-v1','APPROVED'
             );
             INSERT INTO finding(id,claim_id,assessment,rationale,publication_status,policy_version,created_at)
             VALUES (
-              'finding:dp303-previous','claim:dp303-canary','SUPPORTED','Previous synthetic finding',
-              'PUBLISH','policy-v1','2026-09-22T09:00:00+00:00'
+          'finding:dp303-previous','claim:dp303-canary','SUPPORTED','Previous synthetic finding',
+          'PUBLISH','policy-v1','2026-09-22T09:00:00+00:00'
             );
             INSERT INTO review_event(id,entity_type,entity_id,action,created_at)
             VALUES
-              ('review:provenance-dp303','CLAIM_TEXT_PROVENANCE','text-provenance:dp303-canary','APPROVED','2026-09-22T10:01:00+00:00'),
-              ('review:evidence-candidate-dp303','CLAIM_EVIDENCE_CANDIDATE','claim:dp303-canary|evidence:dp303-canary|fixture-v1','APPROVED','2026-09-22T10:01:30+00:00'),
-              ('review:observation-dp303','EVIDENCE_OBSERVATION','observation:dp303-canary','APPROVED','2026-09-22T10:01:45+00:00'),
-              ('review:previous-dp303','FINDING','finding:dp303-previous','APPROVED','2026-09-22T10:02:00+00:00');
+          ('review:provenance-dp303','CLAIM_TEXT_PROVENANCE','text-provenance:dp303-canary','APPROVED','2026-09-22T10:01:00+00:00'),
+          ('review:evidence-candidate-dp303','CLAIM_EVIDENCE_CANDIDATE','claim:dp303-canary|evidence:dp303-canary|fixture-v1','APPROVED','2026-09-22T10:01:30+00:00'),
+          ('review:observation-dp303','EVIDENCE_OBSERVATION','observation:dp303-canary','APPROVED','2026-09-22T10:01:45+00:00'),
+          ('review:previous-dp303','FINDING','finding:dp303-previous','APPROVED','2026-09-22T10:02:00+00:00');
             """,
             claim=normalized_claim,
             quote_hash=quote_hash,
@@ -312,12 +313,12 @@ class M3RuntimeCanaries(unittest.TestCase):
         summary = json.loads(
             self.store.run(
                 """
-                SELECT json_build_object(
-                  'reply_count',count(*),
-                  'private_count',count(*) FILTER (WHERE public_visibility='PRIVATE'),
-                  'under_review_count',count(*) FILTER (WHERE status='UNDER_REVIEW'),
-                  'public_count',count(*) FILTER (WHERE public_visibility='PUBLIC')
-                )::text FROM right_of_reply WHERE finding_id='finding:dp302-canary';
+            SELECT json_build_object(
+              'reply_count',count(*),
+              'private_count',count(*) FILTER (WHERE public_visibility='PRIVATE'),
+              'under_review_count',count(*) FILTER (WHERE status='UNDER_REVIEW'),
+              'public_count',count(*) FILTER (WHERE public_visibility='PUBLIC')
+            )::text FROM right_of_reply WHERE finding_id='finding:dp302-canary';
                 """
             )
         )
@@ -461,11 +462,10 @@ class M3RuntimeCanaries(unittest.TestCase):
         self.assertEqual(len(replay.events), 3)
 
     def test_dp303_enabled_correction_runs_real_reanalysis_and_public_projection(self) -> None:
-        class Harness(VerificationRelationReanalysisJobHandlers):
-            pass
-
-        harness = Harness()
+        harness = type("Harness", (VerificationRelationReanalysisJobHandlers,), {})()
         harness.store = self.store
+        body = SimpleNamespace(is_file=lambda: True, read_bytes=lambda: b"dp303")  # DP-638 stage 2
+        harness.evidence_fetcher = SimpleNamespace(cache=SimpleNamespace(body_path=lambda _: body))
         harness.source_intelligence_contract = load_source_intelligence_contract()
         content = self.store.content("content:dp303-canary")
         initial = ProcessingJob(
@@ -531,10 +531,10 @@ class M3RuntimeCanaries(unittest.TestCase):
             row = json.loads(
                 self.store.run(
                     """
-                    SELECT json_build_object('id',id,'content_id',content_id,'payload',payload)::text
-                    FROM processing_job
-                    WHERE content_id='content:dp303-canary' AND job_type=:'job_type'
-                    ORDER BY created_at DESC,id DESC LIMIT 1;
+                SELECT json_build_object('id',id,'content_id',content_id,'payload',payload)::text
+                FROM processing_job
+                WHERE content_id='content:dp303-canary' AND job_type=:'job_type'
+                ORDER BY created_at DESC,id DESC LIMIT 1;
                     """,
                     job_type=job_type,
                 )
@@ -550,10 +550,10 @@ class M3RuntimeCanaries(unittest.TestCase):
         trigger = json.loads(
             self.store.run(
                 """
-                SELECT json_build_object('status',status,'source_id',source_id,'id',id)::text
-                FROM reanalysis_trigger
-                WHERE claim_id='claim:dp303-canary' AND trigger_type='CORRECTION'
-                ORDER BY created_at DESC,id DESC LIMIT 1;
+            SELECT json_build_object('status',status,'source_id',source_id,'id',id)::text
+            FROM reanalysis_trigger
+            WHERE claim_id='claim:dp303-canary' AND trigger_type='CORRECTION'
+            ORDER BY created_at DESC,id DESC LIMIT 1;
                 """
             )
         )
@@ -575,10 +575,10 @@ class M3RuntimeCanaries(unittest.TestCase):
         correction_state = json.loads(
             self.store.run(
                 """
-                SELECT json_build_object(
-                  'visibility',public_visibility,'current_status',(SELECT publication_status FROM finding WHERE id=:'current_id'),
-                  'previous_status',(SELECT publication_status FROM finding WHERE id='finding:dp303-previous')
-                )::text FROM correction WHERE id=:'correction_id';
+            SELECT json_build_object(
+              'visibility',public_visibility,'current_status',(SELECT publication_status FROM finding WHERE id=:'current_id'),
+              'previous_status',(SELECT publication_status FROM finding WHERE id='finding:dp303-previous')
+            )::text FROM correction WHERE id=:'correction_id';
                 """,
                 correction_id=receipt.receipt_id,
                 current_id=current_id,
