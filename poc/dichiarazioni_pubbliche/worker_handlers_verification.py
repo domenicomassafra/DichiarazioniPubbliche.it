@@ -16,9 +16,13 @@ from dichiarazioni_pubbliche.relation_runtime import (
     classify_relation,
     deterministic_relation_candidate_id,
 )
+from dichiarazioni_pubbliche.evidence_hash_gate import (
+    assess_with_verified_hashes,
+    captured_from_cache,
+    hash_rejection,
+)
 from dichiarazioni_pubbliche.source_intelligence import (
     SourceRelation,
-    assess_evidence_set,
     evidence_item_from_row,
 )
 from dichiarazioni_pubbliche.verification_runtime import (
@@ -86,7 +90,18 @@ class VerificationRelationReanalysisJobHandlers:
             if isinstance(configured_requirements, dict):
                 claim_requirements.update(configured_requirements)
         claim_requirements.update(verification_rule)
-        source_assessment = assess_evidence_set(
+        # DP-638 stage 2: only evidence whose cached bytes match its SHA-256 counts.
+        captured = captured_from_cache(
+            self.store, getattr(getattr(self, "evidence_fetcher", None), "cache", None),
+            [item.evidence_id for item in source_evidence],
+        )
+        # Rows whose bytes do not match never reach the verification or the draft.
+        evidence_rows = [
+            row for row in evidence_rows
+            if hash_rejection(captured.get(str(row["evidence_id"])), str(row["evidence_id"])) is None
+        ]
+        source_assessment = assess_with_verified_hashes(
+            captured=captured,
             target_type="ATOMIC_CLAIM",
             target_id=claim_id,
             claim_type=str(context.get("claim_type") or ""),
