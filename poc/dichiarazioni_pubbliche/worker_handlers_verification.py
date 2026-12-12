@@ -19,6 +19,7 @@ from dichiarazioni_pubbliche.relation_runtime import (
 from dichiarazioni_pubbliche.evidence_hash_gate import (
     assess_with_verified_hashes,
     captured_from_cache,
+    hash_rejection,
 )
 from dichiarazioni_pubbliche.source_intelligence import (
     SourceRelation,
@@ -90,11 +91,17 @@ class VerificationRelationReanalysisJobHandlers:
                 claim_requirements.update(configured_requirements)
         claim_requirements.update(verification_rule)
         # DP-638 stage 2: only evidence whose cached bytes match its SHA-256 counts.
+        captured = captured_from_cache(
+            self.store, getattr(getattr(self, "evidence_fetcher", None), "cache", None),
+            [item.evidence_id for item in source_evidence],
+        )
+        # Rows whose bytes do not match never reach the verification or the draft.
+        evidence_rows = [
+            row for row in evidence_rows
+            if hash_rejection(captured.get(str(row["evidence_id"])), str(row["evidence_id"])) is None
+        ]
         source_assessment = assess_with_verified_hashes(
-            captured=captured_from_cache(
-                self.store, getattr(getattr(self, "evidence_fetcher", None), "cache", None),
-                [item.evidence_id for item in source_evidence],
-            ),
+            captured=captured,
             target_type="ATOMIC_CLAIM",
             target_id=claim_id,
             claim_type=str(context.get("claim_type") or ""),

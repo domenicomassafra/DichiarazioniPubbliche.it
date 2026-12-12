@@ -116,8 +116,11 @@ class EvidenceHashGateTests(unittest.TestCase):
         store = SimpleNamespace(run=lambda sql, ids: json.dumps(
             {"e:1": good, "e:2": None, "e:3": "0" * 64}))
         files = {good: BODY}
-        cache = SimpleNamespace(body_path=lambda sha: SimpleNamespace(
-            is_file=lambda: sha in files, read_bytes=lambda: files[sha]))
+        def read(sha):
+            if sha not in files:
+                raise FileNotFoundError(sha)  # also the race: removed after the lookup
+            return files[sha]
+        cache = SimpleNamespace(body_path=lambda sha: SimpleNamespace(read_bytes=lambda: read(sha)))
         got = captured_from_cache(store, cache, ["e:3", "e:1", "e:2", "e:4"])
         self.assertIsNone(hash_rejection(got["e:1"], "e:1"))
         self.assertEqual(hash_rejection(got["e:2"], "e:2"), "EVIDENCE_HASH_MISSING")

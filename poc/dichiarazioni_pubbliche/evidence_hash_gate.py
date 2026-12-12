@@ -112,8 +112,10 @@ def captured_from_cache(store: Any, cache: Any, evidence_ids: Iterable[str]) -> 
         sha = hashes.get(evidence_id)
         body = None
         if cache is not None and isinstance(sha, str) and _SHA256.match(sha):
-            path = cache.body_path(sha)
-            body = path.read_bytes() if path.is_file() else None
+            try:  # a file removed or unreadable now is a missing body, never a crash
+                body = cache.body_path(sha).read_bytes()
+            except OSError:
+                body = None
         captured[evidence_id] = CapturedEvidence(evidence_id, sha, body)
     return captured
 
