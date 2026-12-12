@@ -260,10 +260,8 @@ CREATE TABLE IF NOT EXISTS content_item (
     CHECK (duration_ms IS NULL OR duration_ms >= 0)
 );
 
--- DP-434: reviewed, append-only public projection assertion for one Content.
--- Discovery/capture does not make a Content public. The approved candidate
--- snapshots exactly the metadata the public projection may expose so later
--- operational changes cannot silently mutate an already-reviewed public record.
+-- DP-434: reviewed append-only public projection snapshot for one Content; capture
+-- alone never makes it public, and later changes cannot mutate a reviewed record.
 CREATE TABLE IF NOT EXISTS content_publication_candidate (
     id                      text PRIMARY KEY,
     content_id              text NOT NULL REFERENCES content_item(id) ON DELETE CASCADE,
@@ -891,11 +889,7 @@ CREATE TABLE IF NOT EXISTS canonical_transcript_segment (
     CHECK (start_ms >= 0),
     CHECK (end_ms >= start_ms),
     CHECK (
-        transcript_status IN (
-            'RESOLVED',
-            'CANDIDATE_DISAGREEMENT',
-            'TRANSCRIPT_UNCERTAIN'
-        )
+        transcript_status IN ('RESOLVED', 'CANDIDATE_DISAGREEMENT', 'TRANSCRIPT_UNCERTAIN')
     ),
     CHECK (
         transcript_status <> 'TRANSCRIPT_UNCERTAIN'
@@ -2211,10 +2205,8 @@ CREATE TRIGGER privacy_ingestion_acquisition_permit_no_truncate
 BEFORE TRUNCATE ON privacy_ingestion_acquisition_permit
 FOR EACH STATEMENT EXECUTE FUNCTION reject_privacy_ingestion_acquisition_permit_mutation();
 
--- DP-304: private, append-only privacy/public-interest publication-decision ledger.
--- record_version is a caller-supplied binding only. Replay must compare it with
--- the current authoritative record version supplied by the caller and re-run the
--- canonical privacy policy over the exact current input digest.
+-- DP-304: private append-only privacy/public-interest publication-decision ledger;
+-- replay re-checks record_version and re-runs the policy on the current input digest.
 CREATE TABLE IF NOT EXISTS privacy_publication_decision (
     decision_id                 text PRIMARY KEY,
     contract_version            text NOT NULL,
@@ -2587,30 +2579,21 @@ CREATE TABLE IF NOT EXISTS finding (
     verification_run_id text REFERENCES verification_run(id),
     created_at          timestamptz NOT NULL DEFAULT now(),
     supersedes_id       text REFERENCES finding(id),
-    CHECK (
-        assessment IN (
-            'SUPPORTED',
-            'FACTUALLY_FALSE',
-            'OUTDATED_DATA',
-            'INSUFFICIENT_EVIDENCE',
-            'UNRESOLVED'
-        )
-    ),
+    phrase_verdict      text,
+    phrase_verdict_version text,
+    CHECK (assessment IN ('SUPPORTED', 'FACTUALLY_FALSE', 'OUTDATED_DATA',
+                          'INSUFFICIENT_EVIDENCE', 'UNRESOLVED')),
     CHECK (assessment_version = 'deterministic-verification-v2'),
     CHECK (publication_status_version = 'finding-publication-v1'),
-    CHECK (
-        publication_status IN (
-            'INTERNAL_CANDIDATE',
-            'PUBLISH',
-            'NO_FINDING',
-            'NEEDS_MORE_EVIDENCE',
-            'UNRESOLVED',
-            'POLICY_HOLD',
-            'DISPUTED',
-            'CORRECTED',
-            'RETRACTED'
-        )
-    )
+    CHECK (publication_status IN ('INTERNAL_CANDIDATE', 'PUBLISH', 'NO_FINDING',
+        'NEEDS_MORE_EVIDENCE', 'UNRESOLVED', 'POLICY_HOLD', 'DISPUTED', 'CORRECTED',
+        'RETRACTED')),
+    CONSTRAINT finding_phrase_verdict_check CHECK (
+        (phrase_verdict IS NULL AND phrase_verdict_version IS NULL)
+        OR (phrase_verdict IS NOT NULL AND phrase_verdict_version IS NOT NULL
+            AND phrase_verdict_version = 'phrase-verdict-v1'
+            AND phrase_verdict IN ('TRUE', 'MOSTLY_TRUE', 'MISLEADING', 'FALSE',
+                                   'NOT_VERIFIABLE', 'CONTRADICTORY_WITH_ITSELF')))
 );
 
 CREATE INDEX IF NOT EXISTS finding_claim_idx ON finding(claim_id);
