@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "poc"))
 
 from dichiarazioni_pubbliche.evidence_hash_gate import (  # noqa: E402
-    HASH_NEED_REASON, CapturedEvidence, assess_with_verified_hashes, hash_rejection,
+    HASH_NEED_REASON, HASH_VERIFIED_MARK, CapturedEvidence, assess_with_verified_hashes, hash_rejection,
 )
 from dichiarazioni_pubbliche.source_intelligence import (  # noqa: E402
     evidence_item_from_row, load_source_intelligence_contract,
@@ -86,10 +86,34 @@ class EvidenceHashGateTests(unittest.TestCase):
                       result.rejected_evidence)
         self.assertNotIn(HASH_NEED_REASON, [n.reason for n in result.coverage_need_candidates])
 
+    def test_another_items_capture_cannot_vouch(self):
+        # Codex review: e:1 mapped to e:other's consistent bytes must not count.
+        good = hashlib.sha256(BODY).hexdigest()
+        captured = {"e:1": CapturedEvidence("e:other", good, BODY)}
+        self.assertRefused(self.assess([self.item()], captured), "EVIDENCE_CAPTURE_MISMATCH")
+
+    def test_checked_assessment_has_its_own_identity_and_mark(self):
+        # Codex review: the database dedups by ID, so a checked set must not reuse it.
+        from dichiarazioni_pubbliche.source_intelligence import assess_evidence_set
+        good = hashlib.sha256(BODY).hexdigest()
+        checked = self.assess([self.item()], self.captured(good))
+        missing = self.assess([self.item()], self.captured(None))
+        wrong = self.assess([self.item()], self.captured("0" * 64))
+        plain = assess_evidence_set(
+            evidence=[self.item()], target_type="ATOMIC_CLAIM", target_id="claim:test",
+            claim_type="NUMERIC_STATISTIC", statement_date="2026-09-04",
+            contract=self.contract, claim_requirements={
+                "metric": "employment_rate_pct", "unit": "percent", "population": "ALL",
+                "geography": "IT", "reference_period": "2026-07"})
+        self.assertEqual(len({plain.id, checked.id, missing.id, wrong.id}), 4)
+        self.assertNotEqual(plain.input_fingerprint, checked.input_fingerprint)
+        self.assertIn(HASH_VERIFIED_MARK, checked.rationale_codes)
+
     def test_hash_rejection_reasons(self):
         good = hashlib.sha256(BODY).hexdigest()
         self.assertIsNone(hash_rejection(CapturedEvidence("e", good, BODY)))
-        self.assertIsNone(hash_rejection(CapturedEvidence("e", "  " + good + " ", BODY)))
+        self.assertEqual(hash_rejection(CapturedEvidence("e", " " + good + " ", BODY)),
+                         "EVIDENCE_HASH_INVALID")  # Codex review: never cleaned before the check
         self.assertEqual(hash_rejection(CapturedEvidence("e", good.upper(), BODY)),
                          "EVIDENCE_HASH_INVALID")
 

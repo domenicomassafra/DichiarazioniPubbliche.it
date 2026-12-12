@@ -11,6 +11,7 @@ sufficient, a coverage need names the unverified hash. The gate never writes.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from dataclasses import dataclass, replace
 from typing import Any, Iterable, Mapping
@@ -24,6 +25,8 @@ from dichiarazioni_pubbliche.source_intelligence import (
 
 EVIDENCE_HASH_GATE_VERSION = "dp638-evidence-hash-gate-v1"
 HASH_NEED_REASON = "PRIMARY_EVIDENCE_HASH_UNVERIFIED"
+# Read by stage 3 (phrase_verdict.HASH_VERIFIED_MARK): every counted item was re-checked.
+HASH_VERIFIED_MARK = "PRIMARY_EVIDENCE_HASHES_VERIFIED"
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 
 
@@ -36,11 +39,13 @@ class CapturedEvidence:
     body: bytes | None
 
 
-def hash_rejection(captured: CapturedEvidence | None) -> str | None:
+def hash_rejection(captured: CapturedEvidence | None, evidence_id: str | None = None) -> str | None:
     """Return the reason an evidence item cannot count, or None when it can."""
     if captured is None:
         return "EVIDENCE_NOT_CAPTURED"
-    recorded = str(captured.content_sha256 or "").strip()
+    if evidence_id is not None and captured.evidence_id != evidence_id:
+        return "EVIDENCE_CAPTURE_MISMATCH"  # another item's bytes cannot vouch for this one
+    recorded = captured.content_sha256 if isinstance(captured.content_sha256, str) else ""
     if not recorded:
         return "EVIDENCE_HASH_MISSING"
     if not _SHA256.match(recorded):
@@ -60,12 +65,21 @@ def assess_with_verified_hashes(
     kept: list[EvidenceItem] = []
     refused: list[dict[str, Any]] = []
     for item in evidence:
-        reason = hash_rejection(captured.get(item.evidence_id))
+        reason = hash_rejection(captured.get(item.evidence_id), item.evidence_id)
         if reason is None:
             kept.append(item)
         else:
             refused.append({"evidence_id": item.evidence_id, "reason": reason})
     result = assess_evidence_set(evidence=kept, **assess_arguments)
+    # The gate is part of the input: a checked set never shares an ID with an unchecked one.
+    gate = hashlib.sha256(json.dumps([EVIDENCE_HASH_GATE_VERSION, refused], sort_keys=True)
+                          .encode()).hexdigest()
+    result = replace(
+        result,
+        id=result.id + ":" + gate[:16],
+        input_fingerprint=hashlib.sha256((result.input_fingerprint + gate).encode()).hexdigest(),
+        rationale_codes=result.rationale_codes + (HASH_VERIFIED_MARK,),
+    )
     if not refused:
         return result
     needs = result.coverage_need_candidates
@@ -80,6 +94,6 @@ def assess_with_verified_hashes(
 
 
 __all__ = [
-    "CapturedEvidence", "EVIDENCE_HASH_GATE_VERSION", "HASH_NEED_REASON",
+    "CapturedEvidence", "EVIDENCE_HASH_GATE_VERSION", "HASH_NEED_REASON", "HASH_VERIFIED_MARK",
     "assess_with_verified_hashes", "hash_rejection",
 ]
