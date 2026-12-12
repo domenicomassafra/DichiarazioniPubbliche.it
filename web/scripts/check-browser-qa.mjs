@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { assertAtlasReadingPath } from "./check-atlas-browser.mjs";
 import { assertSourceReader } from "./check-browser-source-349.mjs";
 import { checkExploreKindRadios } from "./check-browser-explore-radio.mjs";
+import { startStaticServer } from "./check-browser-static-server.mjs";
+import { createUmamiPrivacyProbe } from "./check-umami-privacy.mjs";
 import { spawn } from "node:child_process";
-import { createServer } from "node:http";
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -13,18 +14,7 @@ const root = path.resolve(process.env.DP_BROWSER_DIST || "dist");
 const chromeBin = process.env.CHROME_BIN || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const screenshotRoot = path.join(tmpdir(), "dichiarazioni-pubbliche-browser-qa");
 const dp422CaptureDir = process.env.DP422_CAPTURE_DIR;
-const umamiScriptPath = process.env.DP_UMAMI_SCRIPT_PATH;
-const umamiScript = umamiScriptPath ? await readFile(umamiScriptPath) : null;
-const umamiPayloads = [];
-
-const mime = new Map([
-  [".html", "text/html; charset=utf-8"],
-  [".js", "text/javascript; charset=utf-8"],
-  [".css", "text/css; charset=utf-8"],
-  [".json", "application/json; charset=utf-8"],
-  [".woff2", "font/woff2"],
-  [".svg", "image/svg+xml"],
-]);
+const umamiPrivacyProbe = await createUmamiPrivacyProbe(process.env.DP_UMAMI_SCRIPT_PATH);
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -53,54 +43,6 @@ function routeFor(file) {
   const rel = path.relative(root, file).replaceAll("\\", "/");
   if (rel === "index.html") return "/";
   return `/${rel.replace(/index\.html$/, "")}`;
-}
-
-async function startStaticServer() {
-  const server = createServer(async (req, res) => {
-    try {
-      const url = new URL(req.url || "/", "http://127.0.0.1");
-      let pathname = decodeURIComponent(url.pathname);
-      if (req.method === "GET" && pathname === "/__umami_privacy_probe__/") {
-        const html = `<!doctype html><html><head><title>Umami privacy probe</title></head><body><main>Local analytics privacy test</main><script defer src="/__umami/script.js" data-website-id="e12c1b81-1786-42c7-a0ce-7e53a5ec0669" data-exclude-search="true" data-exclude-hash="true"></script></body></html>`;
-        res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-        res.end(html);
-        return;
-      }
-      if (req.method === "GET" && pathname === "/__umami/script.js" && umamiScript) {
-        res.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" });
-        res.end(umamiScript);
-        return;
-      }
-      if (req.method === "POST" && pathname === "/__umami/api/send" && umamiScript) {
-        let body = "";
-        for await (const chunk of req) body += chunk;
-        umamiPayloads.push(JSON.parse(body));
-        res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
-        res.end(JSON.stringify({ cache: null }));
-        return;
-      }
-      if (pathname.endsWith("/")) pathname += "index.html";
-      const resolved = path.resolve(root, `.${pathname}`);
-      if (!resolved.startsWith(root + path.sep) && resolved !== root) {
-        res.writeHead(403).end();
-        return;
-      }
-      const body = await readFile(resolved);
-      const type = mime.get(path.extname(resolved)) || "application/octet-stream";
-      res.writeHead(200, { "content-type": type, "cache-control": "no-store" });
-      res.end(body);
-    } catch {
-      res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-      res.end("not found");
-    }
-  });
-  await new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", resolve);
-  });
-  const address = server.address();
-  assert(address && typeof address === "object");
-  return { server, origin: `http://127.0.0.1:${address.port}` };
 }
 
 class Cdp {
@@ -315,7 +257,7 @@ async function dp422Screenshot(cdp, family, variant) {
   return output;
 }
 
-const { server, origin } = await startStaticServer();
+const { server, origin } = await startStaticServer(root, umamiPrivacyProbe);
 const externalRequests = [];
 const canonicalFiles = (await walk(root)).filter((file) => file.endsWith("index.html"));
 const routes = canonicalFiles.map(routeFor).filter((route) => !route.startsWith("/studio/"));
@@ -333,43 +275,7 @@ browser.cdp.on("Network.requestWillBeSent", ({ request }) => {
 async function runBrowserChecks() {
 try {
   const { cdp } = browser;
-  let umamiPrivacyProof = null;
-  if (umamiScript) {
-    const referrerOverride = await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
-      source: `Object.defineProperty(Document.prototype, "referrer", { configurable: true, get: () => "https://referrer.example.test/origin?query=synthetic-referrer-query#synthetic-referrer-hash" });`,
-    });
-    await navigate(cdp,
-      `${origin}/__umami_privacy_probe__/?q=synthetic-current-query&tipo=synthetic-current-filter#synthetic-current-hash`,
-    );
-    await cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: referrerOverride.identifier });
-    await waitFor(cdp, "Boolean(window.umami)", "installed Umami script did not initialize in the local browser probe");
-    const payloadDeadline = Date.now() + 6000;
-    while (umamiPayloads.length === 0 && Date.now() < payloadDeadline) await sleep(50);
-    assert(umamiPayloads.length > 0, "installed Umami script sent no pageview payload to the local probe");
-    const serializedPayloads = JSON.stringify(umamiPayloads);
-    for (const sentinel of [
-      "synthetic-current-query", "synthetic-current-filter", "synthetic-current-hash",
-      "synthetic-referrer-query", "synthetic-referrer-hash",
-    ]) {
-      assert.equal(serializedPayloads.includes(sentinel), false,
-        `installed Umami payload leaked synthetic URL/referrer component: ${sentinel}`);
-    }
-    const firstPayload = umamiPayloads[0].payload;
-    assert(firstPayload?.url, "Umami pageview payload omitted the current page URL");
-    assert(firstPayload?.referrer, "Umami pageview payload omitted the synthetic referrer");
-    assert.equal(new URL(firstPayload.url).search, "", "Umami current page URL retained search parameters");
-    assert.equal(new URL(firstPayload.url).hash, "", "Umami current page URL retained its fragment");
-    assert.equal(new URL(firstPayload.referrer).search, "", "Umami referrer retained search parameters");
-    assert.equal(new URL(firstPayload.referrer).hash, "", "Umami referrer retained its fragment");
-    umamiPrivacyProof = {
-      status: "PASS",
-      implementation: "installed Umami script.js",
-      payloads_captured_locally: umamiPayloads.length,
-      current_url: firstPayload.url,
-      referrer: firstPayload.referrer,
-      synthetic_query_filter_hash_values_absent: true,
-    };
-  }
+  const umamiPrivacyProof = await umamiPrivacyProbe.run({ cdp, origin, navigate, waitFor, sleep });
   // Approved-empty has no React search controls.
   // Verify the static launch in Chrome.
   if (searchIndex.records.length === 0) {
