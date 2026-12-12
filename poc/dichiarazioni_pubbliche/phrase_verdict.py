@@ -9,7 +9,7 @@ never mapped to the nearest label, so a model cannot invent "BUGIA" or
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Iterable, Mapping
+from typing import Any, Mapping
 
 PHRASE_VERDICT_VERSION = "phrase-verdict-v1"
 PHRASE_VERDICT_LABELS: Mapping[str, str] = {
@@ -22,6 +22,8 @@ PHRASE_VERDICT_LABELS: Mapping[str, str] = {
 }
 PHRASE_VERDICTS = frozenset(PHRASE_VERDICT_LABELS)
 MAX_EXPLANATION_CHARS = 4000
+# Stage 2 adds this rationale code once every counted item's bytes matched its SHA-256.
+HASH_VERIFIED_MARK = "PRIMARY_EVIDENCE_HASHES_VERIFIED"
 
 
 class PhraseVerdictRefused(ValueError):
@@ -47,13 +49,12 @@ def parse_phrase_verdict(value: object) -> str:
     return value
 
 
-def validate_model_answer(
-    payload: object, *, provided_evidence: Iterable[str],
-) -> PhraseVerdict:
-    """Check a model answer against the frozen dossier it was given.
+def validate_model_answer(payload: object, *, assessment: Any) -> PhraseVerdict:
+    """Check a model answer against the stage-2 evidence assessment it was given.
 
     The answer must be a JSON object with an exact code, a non-empty explanation
-    and at least one evidence reference, each taken from the evidence provided.
+    and at least one evidence reference, each a qualifying item of an assessment
+    whose hashes were re-checked; only NOT_VERIFIABLE may rest on an insufficient set.
     """
     if not isinstance(payload, Mapping):
         raise PhraseVerdictRefused("PHRASE_VERDICT_NOT_AN_OBJECT")
@@ -66,7 +67,11 @@ def validate_model_answer(
     refs: Any = payload.get("evidence")
     if not isinstance(refs, list) or not refs or any(not isinstance(r, str) for r in refs):
         raise PhraseVerdictRefused("PHRASE_VERDICT_EVIDENCE_MISSING")
-    allowed = set(provided_evidence)
+    if HASH_VERIFIED_MARK not in tuple(getattr(assessment, "rationale_codes", ())):
+        raise PhraseVerdictRefused("PHRASE_VERDICT_EVIDENCE_HASHES_UNVERIFIED")
+    if code != "NOT_VERIFIABLE" and getattr(assessment, "status", "") != "SUFFICIENT_FOR_RULE":
+        raise PhraseVerdictRefused("PHRASE_VERDICT_EVIDENCE_INSUFFICIENT")
+    allowed = set(getattr(assessment, "qualifying_evidence_ids", ()))
     if not set(refs) <= allowed:
         # A URL the model was not given is invented, whatever it looks like.
         raise PhraseVerdictRefused("PHRASE_VERDICT_EVIDENCE_NOT_PROVIDED")
@@ -74,6 +79,6 @@ def validate_model_answer(
 
 
 __all__ = [
-    "PHRASE_VERDICTS", "PHRASE_VERDICT_LABELS", "PHRASE_VERDICT_VERSION",
+    "HASH_VERIFIED_MARK", "PHRASE_VERDICTS", "PHRASE_VERDICT_LABELS", "PHRASE_VERDICT_VERSION",
     "PhraseVerdict", "PhraseVerdictRefused", "parse_phrase_verdict", "validate_model_answer",
 ]

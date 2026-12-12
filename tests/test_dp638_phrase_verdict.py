@@ -4,6 +4,7 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,6 +14,13 @@ from dichiarazioni_pubbliche import phrase_verdict as pv  # noqa: E402
 
 MIGRATION = ROOT / "db" / "migrations" / "20261212-dp638-finding-phrase-verdict.sql"
 EVIDENCE = ["https://www.istat.it/dato", "https://www.interno.gov.it/cruscotto"]
+
+
+def checked(status="SUFFICIENT_FOR_RULE", ids=EVIDENCE, marks=("PRIMARY_EVIDENCE_HASHES_VERIFIED",)):
+    return SimpleNamespace(status=status, qualifying_evidence_ids=tuple(ids), rationale_codes=marks)
+
+
+SET = checked()
 
 
 def answer(**changes):
@@ -31,7 +39,7 @@ class PhraseVerdictContractTests(unittest.TestCase):
         self.assertNotIn("BUGIA", pv.PHRASE_VERDICTS)
 
     def test_valid_answer_keeps_code_label_and_given_evidence(self):
-        verdict = pv.validate_model_answer(answer(), provided_evidence=EVIDENCE)
+        verdict = pv.validate_model_answer(answer(), assessment=SET)
         self.assertEqual((verdict.code, verdict.label), ("MOSTLY_TRUE", "In gran parte vera"))
         self.assertEqual(verdict.evidence_refs, (EVIDENCE[0],))
         self.assertEqual(verdict.version, "phrase-verdict-v1")
@@ -42,7 +50,7 @@ class PhraseVerdictContractTests(unittest.TestCase):
             with self.subTest(label=label), self.assertRaisesRegex(
                 pv.PhraseVerdictRefused, "OUT_OF_SCALE",
             ):
-                pv.validate_model_answer(answer(verdict=label), provided_evidence=EVIDENCE)
+                pv.validate_model_answer(answer(verdict=label), assessment=SET)
 
     def test_answer_shape_explanation_and_evidence_are_required(self):
         cases = {
@@ -54,7 +62,21 @@ class PhraseVerdictContractTests(unittest.TestCase):
         }
         for code, payload in cases.items():
             with self.subTest(code=code), self.assertRaisesRegex(pv.PhraseVerdictRefused, code):
-                pv.validate_model_answer(payload, provided_evidence=EVIDENCE)
+                pv.validate_model_answer(payload, assessment=SET)
+
+    def test_evidence_must_come_from_a_hash_checked_sufficient_set(self):
+        # Codex review: a URL alone, with its hash missing or wrong, must not back a verdict.
+        cases = {
+            "HASHES_UNVERIFIED": (answer(), checked(marks=())),
+            "EVIDENCE_INSUFFICIENT": (answer(), checked(status="INSUFFICIENT_PRIMARY_SOURCE")),
+            "EVIDENCE_NOT_PROVIDED": (answer(), checked(ids=[EVIDENCE[1]])),
+        }
+        for code, (payload, assessment) in cases.items():
+            with self.subTest(code=code), self.assertRaisesRegex(pv.PhraseVerdictRefused, code):
+                pv.validate_model_answer(payload, assessment=assessment)
+        weak = checked(status="INSUFFICIENT_PRIMARY_SOURCE")
+        verdict = pv.validate_model_answer(answer(verdict="NOT_VERIFIABLE"), assessment=weak)
+        self.assertEqual(verdict.code, "NOT_VERIFIABLE")
 
     def test_migration_is_additive_and_lists_the_same_six_codes(self):
         sql = MIGRATION.read_text(encoding="utf-8")
