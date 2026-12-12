@@ -1,5 +1,5 @@
 [Unit]
-Description=Refresh Dichiarazioni Pubbliche private runtime health digest
+Description=MiniPC · Controllo di salute di Dichiarazioni Pubbliche · ogni 15 minuti
 
 [Timer]
 # OnCalendar, not OnUnitActiveSec: a daemon-reload after copying the units
