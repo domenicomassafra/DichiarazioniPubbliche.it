@@ -65,7 +65,9 @@ codes, and it hangs off `daily_statement`, not off the canonical chain.
 
 - A migration adds `finding.phrase_verdict` (nullable, check on the six codes) and
   `finding.phrase_verdict_version`; existing findings keep NULL. A non-NULL
-  `phrase_verdict` requires the version.
+  `phrase_verdict` requires the version. Before stage 3 writes it, the finding record
+  version (`finding_record_version.py`) must include `phrase_verdict` and its version,
+  so a review signed for one verdict cannot cover another.
 - Publication rules (`config/autopublish.v1.json`, owner decision 49) are unchanged:
   one authenticated editorial review for ordinary records, 2+1 for uncertain ones.
   Stage 4 must still apply the global `publication_authorized` gate.
