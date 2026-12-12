@@ -334,11 +334,16 @@ def _artifact_fingerprint(
         return None
 
 
+# JS trim() set: strips U+FEFF (str.strip keeps it), keeps U+001C-1F/U+0085.
+_JS_TRIM = "\t\n\v\f\r \xa0\u1680\u2028\u2029\u202f\u205f\u3000\ufeff" + "".join(
+    map(chr, range(0x2000, 0x200B)))
+
+
 def _search_terms(values: Iterable[Any]) -> list[str]:
-    """Mirror web/src/lib/searchIndex.ts::compactTerms exactly for public strings."""
+    """Mirror web/src/lib/searchRecordBuilders.ts::compactTerms exactly."""
     terms: list[str] = []
     for raw in values:
-        term = str(raw).strip() if raw is not None else ""
+        term = str(raw).strip(_JS_TRIM) if raw is not None else ""
         if term and term not in terms:
             terms.append(term)
     return terms
@@ -633,13 +638,10 @@ def check_correction_propagation(
     linked_data_receipt: Mapping[str, Any] | None,
     route_static_manifest: Mapping[str, Any] | None,
 ) -> CorrectionPropagationReceipt:
-    """Check whether derived public artifacts consistently reflect one new projection.
+    """Check that derived public artifacts reflect one new projection (pure, no authority).
 
-    The checker is pure and creates no publication authority. Removed finding-version IDs
-    are retained in the receipt as historical identifiers, while search/current route
-    entries may reference only the new projection's current identifiers. Historical route
-    entries are optional, but when present they must be explicitly marked HISTORICAL and be
-    regenerated under the same new projection fingerprint.
+    Removed finding-version IDs stay in the receipt as history; search/current routes may
+    reference only current IDs; optional HISTORICAL routes share the new fingerprint.
     """
 
     old = _projection_state(_mapping(old_projection, "OLD_PUBLIC_PROJECTION_INVALID"))
