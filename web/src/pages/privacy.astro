@@ -20,7 +20,7 @@ import UtilityDocument from "../components/UtilityDocument.astro";
     </section>
     <section class="dp-utility-section">
       <h2>Statistiche di visita</h2>
-      <p>Le sole pagine pubbliche dell'archivio usano Umami self-hosted (<code>analytics.domenicomassafra.it</code>) per contare le visite aggregate senza cookie e senza profilazione. Lo script non viene caricato sulle pagine di accesso, account, segnalazioni, privacy o nell'area redazionale.</p>
+      <p>Le sole pagine pubbliche dell'archivio usano Umami self-hosted (<code>analytics.domenicomassafra.it</code>) per contare le visite aggregate senza cookie e senza profilazione. Prima dell'invio, lo script rimuove i parametri di ricerca e i frammenti dall'indirizzo della pagina e dal referrer: il testo cercato e i filtri non vengono trasmessi. Lo script non viene caricato sulle pagine di accesso, account, segnalazioni, privacy o nell'area redazionale.</p>
     </section>
   </UtilityDocument>
 </BaseLayout>

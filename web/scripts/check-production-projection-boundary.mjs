@@ -171,12 +171,15 @@ try {
   assert.equal(releaseBuild.status, 0, `release analytics build failed: ${output(releaseBuild)}`);
   for (const pubRoute of ["index.html", "esplora/index.html", "metodo/index.html"]) {
     const html = await readFile(join(directory, "release-analytics", pubRoute), "utf8");
-    assert.match(
-      html,
-      /<script\s+defer\s+src="https:\/\/analytics\.domenicomassafra\.it\/script\.js"\s+data-website-id="e12c1b81-1786-42c7-a0ce-7e53a5ec0669"><\/script>/,
-      `${pubRoute}: missing Umami script in release build`,
-    );
+    const tracker = html.match(/<script\s+defer\s+src="https:\/\/analytics\.domenicomassafra\.it\/script\.js"[^>]*><\/script>/);
+    assert(tracker, `${pubRoute}: missing Umami script in release build`);
+    assert.match(tracker[0], /data-website-id="e12c1b81-1786-42c7-a0ce-7e53a5ec0669"/);
+    assert.match(tracker[0], /data-exclude-search="true"/, `${pubRoute}: search query exclusion missing`);
+    assert.match(tracker[0], /data-exclude-hash="true"/, `${pubRoute}: URL fragment exclusion missing`);
   }
+  const privacy = await readFile(join(directory, "release-analytics/privacy/index.html"), "utf8");
+  assert.match(privacy, /rimuove i parametri di ricerca e i frammenti dall'indirizzo della pagina e dal referrer/i,
+    "privacy page must describe the query/hash exclusion applied to page URLs and referrers");
   for (const privateRoute of ["privacy/index.html", "segnalazioni/index.html", "accedi/index.html", "account/index.html"]) {
     const html = await readFile(join(directory, "release-analytics", privateRoute), "utf8");
     assert.doesNotMatch(
