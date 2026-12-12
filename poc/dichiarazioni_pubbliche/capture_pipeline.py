@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import codecs
 import hashlib
 import json
 import os
@@ -199,21 +200,17 @@ def _normalize_media_type(value: str | None) -> str:
     return str(value or "application/octet-stream").split(";", 1)[0].strip().lower()
 
 
+# DP-638 mixed bodies: keep UTF-8, read invalid bytes as cp1252/latin-1.
+codecs.register_error("dp638_cp1252", lambda e: ("".join(
+    chr(b) if b in b"\x81\x8d\x8f\x90\x9d" else bytes([b]).decode("cp1252")
+    for b in e.object[e.start:e.end]), e.end))
+
+
 def _decode(body: bytes, charset: str | None) -> str:
-    candidates = [charset, "utf-8", "latin-1"]
-    seen: set[str] = set()
-    for candidate in candidates:
-        if not candidate:
-            continue
-        key = str(candidate).strip().lower()
-        if not key or key in seen:
-            continue
-        seen.add(key)
-        try:
-            return body.decode(key)
-        except (UnicodeDecodeError, LookupError):
-            continue
-    return body.decode("utf-8", errors="replace")
+    try:
+        return body.decode(str(charset or "").strip() or "utf-8")
+    except (UnicodeDecodeError, LookupError):
+        return body.decode("utf-8", "dp638_cp1252")
 
 
 class _VisibleTextHTMLParser(HTMLParser):
