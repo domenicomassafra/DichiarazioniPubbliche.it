@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { assertAtlasReadingPath } from "./check-atlas-browser.mjs";
 import { assertSourceReader } from "./check-browser-source-349.mjs";
 import { checkExploreKindRadios } from "./check-browser-explore-radio.mjs";
+import { startStaticServer } from "./check-browser-static-server.mjs";
+import { createUmamiPrivacyProbe } from "./check-umami-privacy.mjs";
 import { spawn } from "node:child_process";
-import { createServer } from "node:http";
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -13,15 +14,7 @@ const root = path.resolve(process.env.DP_BROWSER_DIST || "dist");
 const chromeBin = process.env.CHROME_BIN || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const screenshotRoot = path.join(tmpdir(), "dichiarazioni-pubbliche-browser-qa");
 const dp422CaptureDir = process.env.DP422_CAPTURE_DIR;
-
-const mime = new Map([
-  [".html", "text/html; charset=utf-8"],
-  [".js", "text/javascript; charset=utf-8"],
-  [".css", "text/css; charset=utf-8"],
-  [".json", "application/json; charset=utf-8"],
-  [".woff2", "font/woff2"],
-  [".svg", "image/svg+xml"],
-]);
+const umamiPrivacyProbe = await createUmamiPrivacyProbe(process.env.DP_UMAMI_SCRIPT_PATH);
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -50,35 +43,6 @@ function routeFor(file) {
   const rel = path.relative(root, file).replaceAll("\\", "/");
   if (rel === "index.html") return "/";
   return `/${rel.replace(/index\.html$/, "")}`;
-}
-
-async function startStaticServer() {
-  const server = createServer(async (req, res) => {
-    try {
-      const url = new URL(req.url || "/", "http://127.0.0.1");
-      let pathname = decodeURIComponent(url.pathname);
-      if (pathname.endsWith("/")) pathname += "index.html";
-      const resolved = path.resolve(root, `.${pathname}`);
-      if (!resolved.startsWith(root + path.sep) && resolved !== root) {
-        res.writeHead(403).end();
-        return;
-      }
-      const body = await readFile(resolved);
-      const type = mime.get(path.extname(resolved)) || "application/octet-stream";
-      res.writeHead(200, { "content-type": type, "cache-control": "no-store" });
-      res.end(body);
-    } catch {
-      res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-      res.end("not found");
-    }
-  });
-  await new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", resolve);
-  });
-  const address = server.address();
-  assert(address && typeof address === "object");
-  return { server, origin: `http://127.0.0.1:${address.port}` };
 }
 
 class Cdp {
@@ -293,7 +257,7 @@ async function dp422Screenshot(cdp, family, variant) {
   return output;
 }
 
-const { server, origin } = await startStaticServer();
+const { server, origin } = await startStaticServer(root, umamiPrivacyProbe);
 const externalRequests = [];
 const canonicalFiles = (await walk(root)).filter((file) => file.endsWith("index.html"));
 const routes = canonicalFiles.map(routeFor).filter((route) => !route.startsWith("/studio/"));
@@ -311,6 +275,7 @@ browser.cdp.on("Network.requestWillBeSent", ({ request }) => {
 async function runBrowserChecks() {
 try {
   const { cdp } = browser;
+  const umamiPrivacyProof = await umamiPrivacyProbe.run({ cdp, origin, navigate, waitFor, sleep });
   // Approved-empty has no React search controls.
   // Verify the static launch in Chrome.
   if (searchIndex.records.length === 0) {
@@ -403,7 +368,7 @@ try {
       await zoomBrowser.close();
     }
     assert.deepEqual(externalRequests, [], "empty public launch requested an external provider");
-    console.log(JSON.stringify({ status: "PASS", state: "empty-public-projection", pages: checked.length, actual_zoom_200_pages: zoomed.length, keyboard_navigation: "PASS", grayscale: "CHECKED", reduced_motion: "PASS", screenshots, external_requests: externalRequests.length }, null, 2));
+    console.log(JSON.stringify({ status: "PASS", state: "empty-public-projection", pages: checked.length, actual_zoom_200_pages: zoomed.length, keyboard_navigation: "PASS", grayscale: "CHECKED", reduced_motion: "PASS", screenshots, external_requests: externalRequests.length, umami_privacy_consumer: umamiPrivacyProof }, null, 2));
     return;
   }
   await navigate(cdp, `${origin}/esplora/`);
@@ -814,6 +779,7 @@ try {
     phone,
     dp422_visual_matrix: dp422Matrix,
     screenshots: { mobileShot, personShot, topicShot },
+    umami_privacy_consumer: umamiPrivacyProof,
   }, null, 2));
 } finally {
   await browser.close();
