@@ -34,8 +34,11 @@ codes, and it hangs off `daily_statement`, not off the canonical chain.
    hold. A stage passes forward only what it verified; any failure is a HOLD with a
    reason code, and where something is missing a `coverage_need` names it.
 2. **Stage 1 is a pure gate** (`statement_first_stage1.py`). It re-checks body hash,
-   reproducible text hash, current rights/state, exact contiguous quote at its offset
-   (or unique without one), quote completeness, speaker beside the quote and date.
+   reproducible text hash, current rights record, exact contiguous quote at its offset
+   (or unique without one) starting and ending at a sentence boundary, the full speaker
+   name in the source with surname or role beside the words and no other person between,
+   the speaker's role, and a date not after capture and not contradicted by a year in
+   the lead-in. A FACTUAL label on explicit opinion words is held.
    Audio/video passes only with an `OFFICIAL_TRANSCRIPT` or `HUMAN_AUDIO_VERIFIED`
    transcript and a timecode, the same methods `claim_promotion` already demands;
    automatic captions are held with `coverage_need` `ORIGINAL_MEDIA`. Opinions pass
@@ -69,9 +72,11 @@ codes, and it hangs off `daily_statement`, not off the canonical chain.
 - Each stage ships as its own small PR with its refusal proofs; test files stay under
   the 20,000-byte limit; every new SQL query gets an independent review.
 - The live read-only report of 12 December 2026 (435 daily candidates since
-  7 November 2025): 76 factual and 297 opinions pass stage 1; 62 YouTube rows are held
-  as `MEDIA_TRANSCRIPT_NOT_VERIFIED` because the capture records automatic captions
-  without a verified method.
+  7 November 2025, gate v2): 25 factual and 101 opinions pass stage 1. 62 YouTube rows
+  are held as `MEDIA_TRANSCRIPT_NOT_VERIFIED` (automatic captions, no verified
+  method); 224 are held for attribution (speaker not named beside the words, name
+  incomplete, role missing) and 23 because the quote starts or ends mid-sentence.
+  Stage 1 is a strict floor, not the editorial review, which remains required.
 
 ## Alternatives considered
 
