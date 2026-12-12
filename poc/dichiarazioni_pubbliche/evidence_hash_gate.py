@@ -1,0 +1,85 @@
+# Nativo cercato: source_intelligence.assess_evidence_set, evidence.content_sha256 (nullable nello schema), CaptureBodyStore.read(expected_sha256) — manca: il controllo che ogni prova usata abbia un SHA-256 valido e uguale al corpo riletto prima della sufficienza (stadio 2 di #638, ADR 0012).
+"""DP-638 stage 2: only evidence whose bytes match its SHA-256 can count.
+
+``evidence.content_sha256`` is nullable in the schema and
+``assess_evidence_set`` never sees hashes, so this gate runs first: an item
+with no hash, a malformed hash, a missing body or bytes that do not match is
+removed with its reason, and so is an item that was never captured (a URL the
+model merely cited). The assessment then runs on what remains; if that is not
+sufficient, a coverage need names the unverified hash. The gate never writes.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+from dataclasses import dataclass, replace
+from typing import Any, Iterable, Mapping
+
+from dichiarazioni_pubbliche.source_intelligence import (
+    CoverageNeedCandidate,
+    EvidenceItem,
+    EvidenceSetAssessment,
+    assess_evidence_set,
+)
+
+EVIDENCE_HASH_GATE_VERSION = "dp638-evidence-hash-gate-v1"
+HASH_NEED_REASON = "PRIMARY_EVIDENCE_HASH_UNVERIFIED"
+_SHA256 = re.compile(r"[0-9a-f]{64}\Z")
+
+
+@dataclass(frozen=True)
+class CapturedEvidence:
+    """The recorded hash of one evidence row, next to the bytes re-read now."""
+
+    evidence_id: str
+    content_sha256: str | None
+    body: bytes | None
+
+
+def hash_rejection(captured: CapturedEvidence | None) -> str | None:
+    """Return the reason an evidence item cannot count, or None when it can."""
+    if captured is None:
+        return "EVIDENCE_NOT_CAPTURED"
+    recorded = str(captured.content_sha256 or "").strip()
+    if not recorded:
+        return "EVIDENCE_HASH_MISSING"
+    if not _SHA256.match(recorded):
+        return "EVIDENCE_HASH_INVALID"
+    if captured.body is None:
+        return "EVIDENCE_BODY_MISSING"
+    if hashlib.sha256(captured.body).hexdigest() != recorded:
+        return "EVIDENCE_HASH_MISMATCH"
+    return None
+
+
+def assess_with_verified_hashes(
+    *, evidence: Iterable[EvidenceItem], captured: Mapping[str, CapturedEvidence],
+    **assess_arguments: Any,
+) -> EvidenceSetAssessment:
+    """Run the native assessment on hash-verified evidence only."""
+    kept: list[EvidenceItem] = []
+    refused: list[dict[str, Any]] = []
+    for item in evidence:
+        reason = hash_rejection(captured.get(item.evidence_id))
+        if reason is None:
+            kept.append(item)
+        else:
+            refused.append({"evidence_id": item.evidence_id, "reason": reason})
+    result = assess_evidence_set(evidence=kept, **assess_arguments)
+    if not refused:
+        return result
+    needs = result.coverage_need_candidates
+    if result.status != "SUFFICIENT_FOR_RULE":
+        needs = needs + (CoverageNeedCandidate(requirement_kind="OTHER", reason=HASH_NEED_REASON),)
+    return replace(
+        result,
+        rejected_evidence=tuple(refused) + result.rejected_evidence,
+        coverage_need_candidates=needs,
+        rationale_codes=result.rationale_codes + (HASH_NEED_REASON,),
+    )
+
+
+__all__ = [
+    "CapturedEvidence", "EVIDENCE_HASH_GATE_VERSION", "HASH_NEED_REASON",
+    "assess_with_verified_hashes", "hash_rejection",
+]
