@@ -72,11 +72,17 @@ codes, and it hangs off `daily_statement`, not off the canonical chain.
 - Each stage ships as its own small PR with its refusal proofs; test files stay under
   the 20,000-byte limit; every new SQL query gets an independent review.
 - The live read-only report of 12 December 2026 (435 daily candidates since
-  7 November 2025, gate v2): 25 factual and 101 opinions pass stage 1. 62 YouTube rows
+  7 November 2025, gate v2): 22 factual and 96 opinions pass stage 1. 62 YouTube rows
   are held as `MEDIA_TRANSCRIPT_NOT_VERIFIED` (automatic captions, no verified
-  method); 224 are held for attribution (speaker not named beside the words, name
-  incomplete, role missing) and 23 because the quote starts or ends mid-sentence.
-  Stage 1 is a strict floor, not the editorial review, which remains required.
+  method); 225 are held for attribution (speaker not named beside the words, name
+  incomplete, role missing or absent from the source) and 30 because the quote starts
+  or ends mid-sentence.
+- Stage 1 is a strict floor, not the editorial review. Known limits, left to the
+  claim-candidate review that promotion already requires: an opinion labelled FACTUAL
+  without explicit opinion words, and a role that is present in the source but wrong.
+  A media quote, once a verified transcript exists, must also pass
+  `claim_promotion.verify_media_quote_binding` against its segment; today no daily
+  media row has a verified transcript, so none reaches that point.
 
 ## Alternatives considered
 

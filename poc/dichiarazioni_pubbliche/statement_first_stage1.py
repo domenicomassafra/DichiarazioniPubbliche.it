@@ -38,9 +38,12 @@ DATE_BASIS = "SOURCE_PUBLICATION_DATE"
 SPEAKER_WINDOW = 300
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 _OPENERS = frozenset(".!?…:;«“\"'‘(—–-")
-_CLOSERS = frozenset(".!?…»”\"'’;:,)—–-")
+_CLOSERS = frozenset(".!?…»”\"'’)")
 _BREAK = re.compile(r"[.!?…]\s+\S|\n")
 _PERSON = re.compile(r"\b([A-ZÀ-Ý][a-zà-ÿ'’]+)\s+([A-ZÀ-Ý][a-zà-ÿ'’]+)\b")
+_MONTHS = ("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto",
+           "settembre", "ottobre", "novembre", "dicembre")
+_DAY_MONTH = re.compile(r"\b(\d{1,2})\s+(" + "|".join(_MONTHS) + r")\b", re.IGNORECASE)
 _YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
 _TIME = r"(\d{1,2}):([0-5]\d):([0-5]\d)(?:\.\d{1,3})?"
 _TIMECODE = re.compile(rf"{_TIME}(?:-{_TIME})?\Z")
@@ -207,7 +210,8 @@ def _speaker_hold(row: StatementRow, text: str, start: int, end: int) -> str:
     window = text[max(0, start - SPEAKER_WINDOW):start]
     following = text[end:end + SPEAKER_WINDOW]
     for mark in marks:
-        named = list(mark.finditer(window))
+        named = [m for m in mark.finditer(window) if not _other_name(window[:m.end()][-60:], tokens,
+                                                                      tail=True)]
         gap = window[named[-1].end():] if named else ""
         if named and not _BREAK.search(gap.rstrip()) and not _other_name(gap, tokens):
             if HISTORICAL_CITATION.search(window[max(0, named[-1].start() - 120):]):
@@ -220,13 +224,14 @@ def _speaker_hold(row: StatementRow, text: str, start: int, end: int) -> str:
     return "SPEAKER_NOT_BESIDE_QUOTE"
 
 
-def _other_name(gap: str, tokens: list[str]) -> bool:
-    """Another "First Last" between the attribution and the words breaks the link."""
+def _other_name(gap: str, tokens: list[str], *, tail: bool = False) -> bool:
+    """Another "First Last" between attribution and words (or ending the mark) breaks it."""
     own = {t.casefold() for t in tokens}
-    return any(
-        {a.casefold(), b.casefold()} - own
-        for a, b in _PERSON.findall(gap)
-    )
+    pairs = _PERSON.findall(gap)
+    if tail:  # "Luca Rossi" is not "Mario Rossi": check the name the mark closes
+        last = list(_PERSON.finditer(gap))
+        pairs = [last[-1].groups()] if last and last[-1].end() == len(gap) else []
+    return any({a.casefold(), b.casefold()} - own for a, b in pairs)
 
 
 def _date_hold(row: StatementRow, source: CapturedSource, text: str, start: int) -> str:
@@ -243,8 +248,11 @@ def _date_hold(row: StatementRow, source: CapturedSource, text: str, start: int)
     lead = text[max(0, start - SPEAKER_WINDOW):start]
     breaks = list(_BREAK.finditer(lead))
     sentence = lead[breaks[-1].end() - 1:] if breaks else lead
-    if any(int(year) != said.year for year in _YEAR.findall(sentence)):
-        # "Nel 2019 X ha dichiarato": the occurrence is not the article date.
+    if any(int(year) != said.year for year in _YEAR.findall(sentence)) or any(
+        (int(day), _MONTHS.index(month.casefold()) + 1) != (said.day, said.month)
+        for day, month in _DAY_MONTH.findall(sentence)
+    ):
+        # "Nel 2019 X ha dichiarato", "il 2 gennaio": not the article date.
         return "OCCURRENCE_DATE_UNCERTAIN"
     return ""
 
@@ -264,8 +272,11 @@ def evaluate(row: StatementRow, source: CapturedSource) -> Stage1Decision:
     code = _speaker_hold(row, source.text, offset, end)
     if code:
         return _held(row, code, "ATTRIBUTION_GAP")
-    if not str(row.speaker_role or "").strip():
+    role = [t for t in re.findall(r"\w+", str(row.speaker_role or "")) if len(t) > 3]
+    if not role:
         return _held(row, "SPEAKER_ROLE_MISSING", "ATTRIBUTION_GAP")
+    if not re.search(r"\b" + re.escape(role[0]) + r"\b", source.text, re.IGNORECASE):
+        return _held(row, "SPEAKER_ROLE_NOT_IN_SOURCE", "ATTRIBUTION_GAP")
     code = _date_hold(row, source, source.text, offset)
     if code:
         return _held(row, code)
@@ -298,6 +309,8 @@ def _rights_hold(meta: dict, row: dict, now: datetime) -> str | None:
         if record is None:
             return "RIGHTS_NOT_CURRENT"
         rights_current(record, now=now, rights_id=record.id)
+        if "PARSE_TEXT" not in record.permitted_uses:
+            return "RIGHTS_USE_NOT_PERMITTED"
     except (OSError, RuntimeError, TypeError, ValueError) as error:
         reason = str(error)
         return reason[len("DP_AUTO_"):] if reason.startswith("DP_AUTO_") else "RIGHTS_UNREADABLE"
@@ -317,7 +330,10 @@ def _live_decision(row: dict, store, capture_store, body_store, parser,
     )
     if statement.daily_status != "CANDIDATE":
         return _held(statement, f"DAILY_{statement.daily_status or 'STATUS_MISSING'}")
-    meta = store.read_capture_metadata(str(row.get("capture_id") or ""))
+    try:
+        meta = store.read_capture_metadata(str(row.get("capture_id") or ""))
+    except Exception as error:  # one unreadable row never stops the report
+        return _held(statement, f"SOURCE_{type(error).__name__.upper()}")
     media = is_media_source(str((meta or {}).get("source_type") or ""))
     need = "ORIGINAL_MEDIA" if media else None
     if not meta or not meta.get("content_sha256"):

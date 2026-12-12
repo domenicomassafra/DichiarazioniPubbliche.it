@@ -92,6 +92,8 @@ class Stage1Tests(unittest.TestCase):
         self.assertHeld(decide(negated), "QUOTE_START_MID_SENTENCE")
         self.assertHeld(decide(quote="gli sbarchi sono diminuiti del sessanta per cento"),
                         "QUOTE_END_MID_SENTENCE")
+        comma = TEXT.replace("2023.", "2023, ma soltanto in Sicilia.")
+        self.assertHeld(decide(comma), "QUOTE_END_MID_SENTENCE")
         self.assertHeld(decide(TEXT.replace("2023.", "2023 per."), quote=QUOTE + " per"),
                         "QUOTE_INCOMPLETE")
 
@@ -143,6 +145,10 @@ class Stage1Tests(unittest.TestCase):
         self.assertHeld(decide(swap), "SPEAKER_NOT_BESIDE_QUOTE", gap)
         unnamed = "Roma. Il ministro ha detto: " + QUOTE + ". Parla Mario Rossi."
         self.assertHeld(decide(unnamed), "SPEAKER_NOT_BESIDE_QUOTE", gap)
+        namesake = "Il ministro Mario Rossi ascoltava. Luca Rossi ha dichiarato: " + QUOTE + "."
+        self.assertHeld(decide(namesake), "SPEAKER_NOT_BESIDE_QUOTE", gap)
+        self.assertHeld(stage1.evaluate(row(speaker_role="presidente del Consiglio"), source()),
+                        "SPEAKER_ROLE_NOT_IN_SOURCE", gap)
         self.assertHeld(stage1.evaluate(row(speaker_role=" "), source()),
                         "SPEAKER_ROLE_MISSING", gap)
 
@@ -151,8 +157,11 @@ class Stage1Tests(unittest.TestCase):
         self.assertHeld(stage1.evaluate(row(statement_date="2040-01-01"), source()),
                         "STATEMENT_DATE_AFTER_CAPTURE")
         self.assertHeld(stage1.evaluate(row(), source(captured_on=None)), "CAPTURE_DATE_MISSING")
-        old = "Roma. Nel 2019 Mario Rossi ha detto alla Camera: " + QUOTE + "."
-        self.assertHeld(decide(old), "OCCURRENCE_DATE_UNCERTAIN")
+        for lead in ("Nel 2019 il ministro", "Il 2 dicembre il ministro"):
+            old = "Roma. " + lead + " Mario Rossi ha detto alla Camera: " + QUOTE + "."
+            self.assertHeld(decide(old), "OCCURRENCE_DATE_UNCERTAIN")
+        same_day = "Roma. Il 10 dicembre il ministro Mario Rossi ha detto: " + QUOTE + "."
+        self.assertEqual(decide(same_day).status, "VERIFIED_FACTUAL")
         self.assertHeld(stage1.evaluate(row(claim_nature="PROMISE"), source()),
                         "CLAIM_NATURE_UNSUPPORTED")
         opinion = "a mio parere questo paesaggio è il più bello del mondo intero"
@@ -223,6 +232,11 @@ class LiveReaderTests(unittest.TestCase):
         self.assertEqual(self.decide(PermissionError()).reason_code, "SOURCE_PERMISSIONERROR")
         self.assertEqual(self.decide(rights="RIGHTS_EXPIRED").reason_code, "SOURCE_RIGHTS_EXPIRED")
         self.assertEqual(self.decide(content_sha256="").reason_code, "SOURCE_CAPTURE_MISSING")
+        broken = FakeStore({})
+        broken.read_capture_metadata = lambda capture_id: (_ for _ in ()).throw(TimeoutError())
+        decision = stage1._live_decision(self.ROW, broken, FakeCaptures(), FakeBodies(b""),
+                                         FakeParser(), lambda *a: None)
+        self.assertEqual(decision.reason_code, "SOURCE_TIMEOUTERROR")
 
 
 if __name__ == "__main__":
