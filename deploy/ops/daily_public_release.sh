@@ -54,7 +54,9 @@ current = json.loads(Path(sys.argv[1]).read_text())
 print(current["release_id"], current["source_git_commit"])
 PY
 )
-sha="${DP638_RELEASE_GIT_SHA:-$installed_sha}"
+# Senza pin la corsa costruisce il commit di questo checkout (main, tenuto allineato dal timer):
+# prima ricostruiva per sempre il commit installato e il sito restava indietro (#697).
+sha="${DP638_RELEASE_GIT_SHA:-$(git rev-parse HEAD)}"
 [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
 intake
 export_projection "$scratch/projection"
@@ -85,6 +87,7 @@ export COPYFILE_DISABLE=1
 stage="$1"
 sha="$2"
 repo="$HOME/Code/DichiarazioniPubbliche.it"
+git -C "$repo" fetch -q origin main
 git -C "$repo" merge-base --is-ancestor "$sha" refs/remotes/origin/main
 mkdir "$stage/source"
 git -C "$repo" archive "$sha" | tar -xf - -C "$stage/source"
