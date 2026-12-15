@@ -187,12 +187,13 @@ check a 20 minuti più 5 di tolleranza e lo rilegge. Il catalogo ControlCenter
 esclude per decisione i quattro controlli di Dichiarazioni Pubbliche: il nome
 leggibile di questo check lo impone `healthcheck_setup.py`.
 
-Per la prima build di un nuovo commit passare `DP638_RELEASE_GIT_SHA` al
-gestore systemd una volta. Il commit deve già essere in `origin/main` sul Mac
-Studio. Dopo che la corsa termina e DP481 `verify` conferma la release con quel
-commit, rimuovere il pin con
-`systemctl --user unset-environment DP638_RELEASE_GIT_SHA`. Le corse successive
-leggono il commit dalla release attiva. I template Healthchecks registrano
+Senza pin la corsa costruisce il commit del checkout del MiniPC (`HEAD` di
+`main`, già in `origin/main`; il Mac Studio lo scarica prima del controllo).
+Per costruire un commit preciso si passa `DP638_RELEASE_GIT_SHA` al gestore
+systemd e dopo la corsa si rimuove con
+`systemctl --user unset-environment DP638_RELEASE_GIT_SHA`. Fino al 15/12/2026
+il valore predefinito era il commit già installato: il sito non avanzava mai
+(#697). I template Healthchecks registrano
 l'esito del servizio.
 Il servizio usa l'alias `macstudio` in `~/.ssh/config`: con `PrivateTmp`
 attivo, OpenSSH rifiuta gli include di sistema appartenenti a root.
