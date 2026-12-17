@@ -7,7 +7,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "astro check",
+    "check": "npm audit --package-lock-only --audit-level=high && astro check",
     "check:design": "node scripts/check-design-system.mjs",
     "check:design:a11y": "node scripts/check-design-a11y.mjs",
     "check:search": "node --experimental-strip-types scripts/check-search-index.mjs",
