@@ -123,7 +123,7 @@ Nessun metodo dello store genera o scrive la proiezione pubblica.
 Applicare le migrazioni soltanto a un database PostgreSQL usa-e-getta che
 contenga le tabelle esistenti source, content_item e content_capture definite
 nello schema di base. Preparare una cattura già autorizzata con diritti
-CLEARED, hold NONE e retention durevole, usando una fonte diversa da public_rss.
+CLEARED, hold NONE e retention durevole (incluse fonti `public_rss` e `youtube_channel` dopo `f70e1f43`).
 
 Poi applicarle in ordine con `psql -v ON_ERROR_STOP=1 -f`. Inserire un record di
 prova collegato a `content_capture`, salvare un verdetto `SINGLE_MODEL` con

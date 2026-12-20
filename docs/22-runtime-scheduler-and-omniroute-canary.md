@@ -175,19 +175,33 @@ publisher-directory links recorded in `endpoint_proof`. The entries use
 cap remains 20. The scheduler preserves adapter omitted-item counts and uses
 the existing deterministic daily run ID and replay contract.
 
-For `public_rss`, `RIGHTS_HOLD` is the fail-closed default irrespective of what
-the public endpoint exposes. A successful feed parse records a private
-`source_poll_run_source` receipt with the bounded `discovered` count, omitted
-count, source ID and `BLOCKED`/`RIGHTS_HOLD`, while `content_upserts`,
-`jobs_enqueued`, and downstream Capture/Passage/Candidate work remain zero.
-It does not persist individual titles, excerpts or full article bodies. The
-existing source-health poll time still advances on a successful fetch; rights
-HOLD is not treated as an HTTP failure. A successful daily timer invocation
-therefore does **not** imply accepted source material or substantial ingestion.
+Since commit `f70e1f43` (owner decision 2026-12-04 14:05, DP-638), `public_rss`
+no longer carries a category-wide `RIGHTS_HOLD` default. The registry records
+`rights_status: "UNKNOWN"` without a blanket block, and `scheduler_daemon.py`
+(`poll_source` → `commit_source_poll`) enforces the normal
+`privacy_ingestion_acquisition_permit` / `privacy_ingestion_relevance_authority`
+guard (raising `INGESTION_ACQUISITION_PERMIT_STALE` when missing or stale).
+Separately, the DP-638 daily intake pipeline (`daily_machine.py` →
+`daily_ingest.py`) checks `replay_current_ingestion_relevance` (recording
+authority when `INGESTION_RELEVANCE_MISSING`, raising `DP638_RELEVANCE_*` on
+other blockers) and records per-item `CLEARED` rights with `USES` (including
+`PARSE_TEXT`, `EXTRACT_CANDIDATES`, `LINK_PUBLIC`, `QUOTATION_EXCERPT_PUBLIC`)
+and `ATTRIBUTION` (`SOURCE_LINK`, `AUTHOR_NAME`, `PUBLICATION_DATE`);
+`daily_capture.py`, `daily_store.py` and `daily_statements.py` check
+`candidate_use()` in `daily_store_contracts.py` (`PARSE_TEXT` for `public_rss`,
+`rss` and `youtube_channel`). Manual hold states in `policy/excerpt_policy.py`
+(`RIGHTS_HOLD`, `LEGAL_HOLD`, `TAKEDOWN_HOLD`, `BLOCKED`, `FORBIDDEN`,
+`REMOVED`) remain fully enforced whenever explicitly applied to a source or
+capture.
 
-The feed directories establish endpoint provenance, not permission to reuse
-article bodies, transcripts or images. Actual Content ingestion needs a
-separate reviewed rights/acquisition path and current privacy relevance permit;
-changing `rights_status` in registry alone never unlocks it. No changes to
-the MiniPC runtime, provider configuration or existing DP-214 100-item
-research acceptance are implied by these Mac changes.
+Legal primary-source basis (see `docs/policy/legal-research-decisions-2026-10-20.md`
+and `docs/policy/dp-305-excerpt-policy.md`): bounded quotation with attribution
+and non-substitution rests on Italian Law 633/1941 Arts. 65/70
+(https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:legge:1941-04-22;633) and
+Directive 2001/29/EC Art. 5(3)(c)/(d)
+(https://eur-lex.europa.eu/eli/dir/2001/29/oj), whereas Directive (EU) 2019/790
+Arts. 3–4 (https://eur-lex.europa.eu/eli/dir/2019/790/oj) govern text and data
+mining rather than public republication. The feed directories establish endpoint
+provenance; actual Content ingestion still passes through `ingestion_relevance`,
+attribution, hash integrity and review gates, and changing `rights_status` in
+the registry alone never bypasses those checks.
