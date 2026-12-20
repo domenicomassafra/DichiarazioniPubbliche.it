@@ -177,11 +177,19 @@ the existing deterministic daily run ID and replay contract.
 
 Since commit `f70e1f43` (owner decision 2026-12-04 14:05, DP-638), `public_rss`
 no longer carries a category-wide `RIGHTS_HOLD` default. The registry records
-`rights_status: "UNKNOWN"` without a blanket block, and `scheduler_daemon`
-routes discovered items through the normal ingestion relevance check
-(`INGESTION_RELEVANCE_MISSING` when absent) and the per-item rights/attribution
-gate (`daily_ingest.py` clears `public_rss`/`youtube_channel` items with
-attribution under `PARSE_TEXT` in `daily_store_contracts.py`). Manual hold states
+`rights_status: "UNKNOWN"` without a blanket block, and `scheduler_daemon.py`
+(`poll_source` → `commit_source_poll`) enforces the normal
+`privacy_ingestion_acquisition_permit` / `privacy_ingestion_relevance_authority`
+guard (raising `INGESTION_ACQUISITION_PERMIT_STALE` when missing or stale).
+Separately, the DP-638 daily intake pipeline (`daily_machine.py` →
+`daily_ingest.py`) checks `replay_current_ingestion_relevance` (recording
+authority when `INGESTION_RELEVANCE_MISSING`, raising `DP638_RELEVANCE_*` on
+other blockers) and records per-item `CLEARED` rights with `USES` (including
+`PARSE_TEXT`, `EXTRACT_CANDIDATES`, `LINK_PUBLIC`, `QUOTATION_EXCERPT_PUBLIC`)
+and `ATTRIBUTION` (`SOURCE_LINK`, `AUTHOR_NAME`, `PUBLICATION_DATE`);
+`daily_capture.py`, `daily_store.py` and `daily_statements.py` check
+`candidate_use()` in `daily_store_contracts.py` (`PARSE_TEXT` for `public_rss`,
+`rss` and `youtube_channel`). Manual hold states in `policy/excerpt_policy.py`
 (`RIGHTS_HOLD`, `LEGAL_HOLD`, `TAKEDOWN_HOLD`, `BLOCKED`, `FORBIDDEN`,
 `REMOVED`) remain fully enforced whenever explicitly applied to a source or
 capture.
