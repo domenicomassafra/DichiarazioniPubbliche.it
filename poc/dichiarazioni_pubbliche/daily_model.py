@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
@@ -56,6 +57,16 @@ def require_loopback(base_url: str) -> str:
     return base_url.rstrip("/")
 
 
+def http_reason(error: urllib.error.HTTPError) -> str:
+    """HTTP status plus the gateway's own error code, never its free text."""
+    try:
+        code = json.loads(error.read(MAX_RESPONSE_BYTES))["error"]["code"]
+    except (OSError, ValueError, KeyError, TypeError):
+        code = None
+    known = isinstance(code, str) and re.fullmatch(r"[A-Za-z0-9_.-]{1,60}", code)
+    return f"HTTP_{error.code}" + (f":{code}" if known else "")
+
+
 def returned_matches(requested: str, returned: object) -> bool:
     """The gateway answers with the upstream id, without the provider prefix."""
     if not isinstance(returned, str) or not returned:
@@ -99,6 +110,8 @@ class CliProxyModelClient:
         try:
             with urllib.request.urlopen(request, timeout=self.timeout_seconds) as response:
                 raw = response.read(MAX_RESPONSE_BYTES)
+        except urllib.error.HTTPError as error:
+            raise ModelRouteError(f"DP638_MODEL_CALL_FAILED:{http_reason(error)}") from None
         except (urllib.error.URLError, TimeoutError) as error:
             raise ModelRouteError(f"DP638_MODEL_CALL_FAILED:{type(error).__name__}") from None
         payload = json.loads(raw)

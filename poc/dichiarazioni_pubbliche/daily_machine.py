@@ -60,7 +60,7 @@ def main(argv: list[str] | None = None) -> int:
         })
     report = dict(
         items=0, captures=0, statements=0, verdicts=0, verdicts_saved=0,
-        held_statements=0, skipped_existing_captures=0,
+        held_statements=0, skipped_existing_captures=0, model_failures=0,
         attempt_history=history[-10:],
     )
     statuses = Counter()
@@ -104,6 +104,7 @@ def main(argv: list[str] | None = None) -> int:
             if outcome.capture_id:
                 captured_today.add(content_id)
             statuses[outcome.status] += 1
+            report["model_failures"] += str(outcome.reason or "").startswith("DP638_MODEL_CALL_FAILED")
             print(
                 f"{item.source.id} {outcome.status} statements={len(outcome.statements)}"
                 + (f" reason={outcome.reason}" if outcome.reason else ""),
@@ -124,13 +125,15 @@ def main(argv: list[str] | None = None) -> int:
         report["verdict_candidates_considered"] = verdict_report["verdict_candidates_considered"]
         report["verdict_reasons"] = verdict_report["verdict_reasons"]
         report["held_statements"] = intake_held + verdict_report["held_statements"]
-        status = "COMPLETED"
+        # The model answered no call at all: an empty run is not a success.
+        model_down = report["model_failures"] > 0 and statuses["EXTRACTED"] == 0
+        status = "FAILED" if model_down else "COMPLETED"
     finally:
         report["statuses"] = dict(statuses)
         store.record_run(run_date, report, finished=True, status=status,
                          started_at=started.isoformat())
     print(json.dumps(report, ensure_ascii=False))
-    return 0
+    return 0 if status == "COMPLETED" else 1
 
 
 if __name__ == "__main__":

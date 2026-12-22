@@ -69,6 +69,43 @@ class DailyMachineRunTest(unittest.TestCase):
         self.assertEqual(writes[1][1]["statuses"], {"EXTRACTED": 1, "CAPTURE_REFUSED": 1})
         self.assertEqual([writes[1][1][key] for key in ("items", "captures", "statements", "held_statements", "verdicts")], [2, 1, 1, 2, 0])
 
+    def test_a_run_whose_model_never_answered_is_recorded_as_failed(self):
+        """22 December 2026: 26 refused extractions out of 26 were stored as COMPLETED."""
+        from contextlib import ExitStack, redirect_stdout, redirect_stderr
+        from io import StringIO
+        from unittest.mock import patch
+        from dichiarazioni_pubbliche import daily_machine as machine
+        from dichiarazioni_pubbliche.daily_ingest import IngestOutcome
+        down = IngestOutcome("EXTRACTION_REFUSED", capture_id="cap",
+                             reason="DP638_MODEL_CALL_FAILED:HTTP_429:model_cooldown")
+        good = IngestOutcome("EXTRACTED", capture_id="cap", statements=[{}])
+        no_quote = IngestOutcome("EXTRACTION_REFUSED", capture_id="cap", reason="QUOTE_NOT_IN_SOURCE")
+        for outcomes, code, status in (
+            ([down, down], 1, "FAILED"), ([good, down], 0, "COMPLETED"), ([no_quote, no_quote], 0, "COMPLETED"),
+        ):
+            store = Mock()
+            store.read_run.return_value = {}
+            store.captured_content_ids_today.return_value = set()
+            with ExitStack() as stack:
+                for name, value in {
+                    "DailyStore": store, "load_config": Mock(),
+                    "route_from_environment": ("http://127.0.0.1:8317/v1", DEFAULT_MODEL, "test"),
+                    "CliProxyModelClient": Mock(), "CapturePipelineStore": Mock(),
+                    "CaptureBodyStore": Mock(), "PrivateRightsRegistryStore": Mock(),
+                    "discover": ([item(), item(external_id="two")], []),
+                }.items():
+                    stack.enter_context(patch.object(machine, name, return_value=value))
+                stack.enter_context(patch.object(machine, "process_unverdict_candidates", return_value={
+                    "verdicts": 0, "verdicts_saved": 0, "held_statements": 0,
+                    "verdict_failures": 0, "verdict_skipped": 0,
+                    "verdict_candidates_considered": 0, "verdict_reasons": {},
+                }))
+                stack.enter_context(patch.object(machine, "ingest_item", side_effect=outcomes))
+                stack.enter_context(redirect_stdout(StringIO()))
+                stack.enter_context(redirect_stderr(StringIO()))
+                self.assertEqual(machine.main(["--limit", "2"]), code)
+            self.assertEqual(store.record_run.call_args.kwargs["status"], status)
+
     def test_daily_machine_skips_content_already_captured_today(self):
         from contextlib import redirect_stdout, redirect_stderr
         from io import StringIO
@@ -229,6 +266,20 @@ class ModelRouteTest(unittest.TestCase):
         self.assertTrue(returned_matches("a/b", "a/b"))
         for other in ("gpt-5", "antigravity/a/b", "", None):
             self.assertFalse(returned_matches("a/b", other))
+
+    def test_a_gateway_refusal_keeps_its_status_and_code_but_not_its_text(self):
+        import urllib.error
+        from io import BytesIO
+        from unittest.mock import patch
+        client = CliProxyModelClient(base_url="http://127.0.0.1:8317/v1", api_key="k")
+        for body, reason in (
+            (b'{"error":{"code":"model_cooldown","message":"api_key=abc"}}', "HTTP_429:model_cooldown"),
+            (b"<html>busy</html>", "HTTP_429"), (b'{"error":{"code":"free text with key abc"}}', "HTTP_429"),
+        ):
+            error = urllib.error.HTTPError("http://127.0.0.1", 429, "Too Many", {}, BytesIO(body))
+            with patch("urllib.request.urlopen", side_effect=error), self.assertRaises(ModelRouteError) as caught:
+                client.complete(DEFAULT_MODEL, [{"role": "user", "content": "x"}], operation="VERDICT", max_tokens=5)
+            self.assertEqual(str(caught.exception), "DP638_MODEL_CALL_FAILED:" + reason)
 
     def test_a_missing_key_or_operation_is_refused(self):
         with self.assertRaisesRegex(ModelRouteError, "API_KEY_MISSING"):
