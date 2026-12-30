@@ -152,6 +152,13 @@ class Stage1Tests(unittest.TestCase):
         self.assertHeld(stage1.evaluate(row(speaker_role=" "), source()),
                         "SPEAKER_ROLE_MISSING", gap)
 
+    def test_attribution_after_quote(self):
+        prefix = "Il ministro Mario Rossi ascolta. «" + QUOTE + "», "
+        self.assertHeld(decide(prefix + "disse Luca Rossi."), "SPEAKER_NOT_BESIDE_QUOTE", "ATTRIBUTION_GAP")
+        self.assertHeld(decide(prefix + "disse Mario Rossi nel 2019."), "OCCURRENCE_DATE_UNCERTAIN")
+        self.assertHeld(decide(prefix + "disse Mario Rossi il 2 gennaio."), "OCCURRENCE_DATE_UNCERTAIN")
+        self.assertHeld(decide(prefix + "diceva Mario Rossi."), "SPEAKER_HISTORICAL_CITATION", "ATTRIBUTION_GAP")
+
     def test_dates_nature_and_opinion_words(self):
         self.assertHeld(stage1.evaluate(row(statement_date=""), source()), "STATEMENT_DATE_MISSING")
         self.assertHeld(stage1.evaluate(row(statement_date="2040-01-01"), source()),

@@ -208,7 +208,7 @@ def _speaker_hold(row: StatementRow, text: str, start: int, end: int) -> str:
     if role and named_before:
         marks.append(re.compile(r"\b" + re.escape(role[0]) + r"\b", re.IGNORECASE))
     window = text[max(0, start - SPEAKER_WINDOW):start]
-    following = text[end:end + SPEAKER_WINDOW]
+    following = _BREAK.split(text[end:end + SPEAKER_WINDOW], maxsplit=1)[0]
     for mark in marks:
         named = [m for m in mark.finditer(window) if not _other_name(window[:m.end()][-60:], tokens,
                                                                       tail=True)]
@@ -219,7 +219,11 @@ def _speaker_hold(row: StatementRow, text: str, start: int, end: int) -> str:
             return ""
         match = mark.search(following)
         gap = following[:match.start()] if match else ""
-        if match and not _BREAK.search(gap) and not _other_name(gap, tokens):
+        if match and not _other_name(gap, tokens) and not _other_name(
+            following[:match.end()][-60:], tokens, tail=True
+        ):
+            if HISTORICAL_CITATION.search(following):
+                return "SPEAKER_HISTORICAL_CITATION"
             return ""
     return "SPEAKER_NOT_BESIDE_QUOTE"
 
@@ -248,6 +252,8 @@ def _date_hold(row: StatementRow, source: CapturedSource, text: str, start: int)
     lead = text[max(0, start - SPEAKER_WINDOW):start]
     breaks = list(_BREAK.finditer(lead))
     sentence = lead[breaks[-1].end() - 1:] if breaks else lead
+    end = start + len(row.quote)
+    sentence += " " + _BREAK.split(text[end:end + SPEAKER_WINDOW], maxsplit=1)[0]
     if any(int(year) != said.year for year in _YEAR.findall(sentence)) or any(
         (int(day), _MONTHS.index(month.casefold()) + 1) != (said.day, said.month)
         for day, month in _DAY_MONTH.findall(sentence)

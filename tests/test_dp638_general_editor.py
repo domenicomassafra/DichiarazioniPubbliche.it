@@ -120,6 +120,12 @@ class GeneralEditorRulesTest(unittest.TestCase):
             review_ids=["publication-review-event:factual"],
         )
         validate_dossier(published)
+        with self.assertRaisesRegex(ValueError, "FACTUAL_VERDICT_UNCERTAIN"):
+            assessment(replace(fact, verdict="MISLEADING"))
+        self.assertIsNone(published["evidence"][1]["publication_date"])
+        contrary = dossier(replace(fact, verdict="FALSE"), quote_sha256=verified_quote(fact),
+                           review_ids=["publication-review-event:factual"])
+        self.assertTrue(all(item["relation"] == "CONTRADICT" for item in contrary["evidence"][1:]))
         self.assertEqual(published["finding"]["policy_version"], FACT_POLICY)
         self.assertEqual(published["claim_type"], "NUMERIC_STATISTIC")
         self.assertTrue(published["claim_contract"]["check_worthy"])

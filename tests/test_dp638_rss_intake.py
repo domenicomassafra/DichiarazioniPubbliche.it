@@ -50,7 +50,7 @@ class DailyMachineRunTest(unittest.TestCase):
                 "discover": ([item(), item(external_id="two")], []),
             }.items():
                 stack.enter_context(patch.object(machine, name, return_value=value))
-            stack.enter_context(patch.object(machine, "process_unverdict_candidates", return_value={
+            batch = stack.enter_context(patch.object(machine, "process_unverdict_candidates", return_value={
                 "verdicts": 0, "verdicts_saved": 0, "held_statements": 0,
                 "verdict_failures": 0, "verdict_skipped": 0,
                 "verdict_candidates_considered": 0, "verdict_reasons": {},
@@ -62,6 +62,8 @@ class DailyMachineRunTest(unittest.TestCase):
             stack.enter_context(redirect_stdout(StringIO()))
             stack.enter_context(redirect_stderr(StringIO()))
             self.assertEqual(machine.main(["--limit", "2"]), 0)
+        self.assertEqual(batch.call_args.kwargs["since"],
+                         (datetime.fromisoformat(writes[0][0]).date() - timedelta(days=30)).isoformat())
         self.assertEqual(len(writes), 2)
         self.assertFalse(writes[0][2]["finished"])
         self.assertEqual(writes[0][0], writes[1][0])
