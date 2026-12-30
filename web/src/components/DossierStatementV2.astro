@@ -35,7 +35,7 @@ const sourceWordingLabel = wording?.source_occurrence.wording_type === "VERBATIM
   ? "Occorrenza originale verbatim"
   : wording?.source_occurrence.wording_type === "REPORTED_QUOTE"
     ? "Citazione riportata dalla fonte"
-    : "Occorrenza sorgente non esposta in questo snapshot";
+    : "Testo originale non pubblicato";
 const attributionKinds = [...new Set(
   (dossier.speaker.provenance ?? [])
     .map((item) => String(item.provenance_kind ?? "").trim())
@@ -74,7 +74,6 @@ const statementStructuredData = {
     <div class="shell">
       <nav class="detail-349-crumbs" aria-label="Percorso"><a href="/esplora/">Archivio pubblico</a><span aria-hidden="true">/</span><span>Dichiarazione verificata</span></nav>
       <aside class="dp-statement-speaker" aria-label="Autore della dichiarazione">
-        <p class="eyebrow">PERSONA NEL REGISTRO</p>
         <h2>{dossier.speaker.name}</h2>
         <p>Le verifiche riguardano le singole affermazioni, senza attribuire un punteggio alla persona.</p>
       </aside>
@@ -99,7 +98,7 @@ const statementStructuredData = {
         <h2 id="wording-heading">Parole, attribuzione e fonte</h2>
         <p><strong>Questa formulazione non è una citazione verbatim.</strong> È una parafrasi normalizzata del claim verificato: le parole originali possono essere mostrate solo quando ammesse nella proiezione pubblica, senza ricostruire testi non disponibili.</p>
         <dl>
-          <div><dt>Tipo della formulazione</dt><dd>PARAPHRASE · non direct-quote eligible</dd></div>
+          <div><dt>Tipo della formulazione</dt><dd>Parafrasi</dd></div>
           <div><dt>Occorrenza sorgente</dt><dd>{sourceWordingLabel}</dd></div>
           <div><dt>Locator pubblico</dt><dd>{locator}</dd></div>
           <div><dt>Attribuzione</dt><dd>{attributionKinds.length ? attributionKinds.join(" · ") : "Provenienza revisionata"}</dd></div>
@@ -125,7 +124,7 @@ const statementStructuredData = {
 
       <section class="dp-finding-summary" aria-labelledby="finding-heading">
         <div>
-          <div class="eyebrow" id="finding-heading">La prova, in un colpo d'occhio</div>
+          <div class="eyebrow" id="finding-heading">Esito</div>
           {isRetracted ? <strong>Valutazione ritirata</strong> : <Assessment code={dossier.finding.assessment} />}
         </div>
         <p>{isRetracted ? publicationNote : dossier.finding.rationale}</p>
@@ -141,8 +140,7 @@ const statementStructuredData = {
 
   <div class="shell dp-statement-body detail-349-read detail-349-statement-body">
     <article class="prose">
-      <h2>Come leggere la verifica</h2>
-      <p>{isRetracted ? "Questa valutazione è stata ritirata. La pagina conserva la storia e i collegamenti della versione pubblica, senza riproporne l'esito come attuale." : "La valutazione qui pubblicata riguarda questa formulazione e le evidenze associate. Il collegamento alla fonte consente di ritrovare il contesto originale."}</p>
+      {isRetracted && <p>Questa valutazione è stata ritirata. La pagina conserva la storia e i collegamenti della versione pubblica, senza riproporne l'esito come attuale.</p>}
 
       <h2 id="fonti">Fonti ed evidenze</h2>
       {isRetracted ? <p>La valutazione è ritirata: le fonti della precedente versione non vengono presentate come sostegno a un esito attuale.</p> : (
@@ -222,7 +220,7 @@ const statementStructuredData = {
             <p>Policy: <code>{dossier.finding.policy_version ?? "non pubblicata"}</code></p>
             <p>Wording: <code>PARAPHRASE</code> · direct quote: <code>false</code></p>
             {wording && <p>Source occurrence: <code>{wording.source_occurrence.wording_type}</code> · hash <code>{wording.source_occurrence.text_sha256}</code></p>}
-            <p>{locator}. La pagina espone soltanto provenienza ed evidenze già ammesse nella projection pubblica.</p>
+            <p>{locator}.</p>
             <p><a href="/metodo/">Leggi il metodo completo</a></p>
           </div>
         </details>
@@ -231,7 +229,6 @@ const statementStructuredData = {
 
     <aside class="dp-source-path" aria-labelledby="source-path-heading">
       <h2 id="source-path-heading">Contesto originale</h2>
-      <p>La fonte rimane parte del percorso di lettura, non una nota tecnica separata.</p>
       <div class="dp-source-path__current">
         <div class="eyebrow">Momento selezionato</div>
         <h3>{dossier.source.title}</h3>

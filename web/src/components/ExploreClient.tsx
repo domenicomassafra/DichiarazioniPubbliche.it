@@ -457,7 +457,6 @@ export default function ExploreClient({ expectedProjectionSha256, expectedIndexS
           setQuery("");
           searchInput.current?.focus();
         }}>×</button>}
-        <span className="explore-search-hint" aria-hidden="true">Ricerca istantanea</span>
       </div>
       <p id="search-limit" className="dp-visually-hidden">Massimo {SEARCH_QUERY_MAX_CHARS} caratteri. La ricerca resta nel browser.</p>
 
