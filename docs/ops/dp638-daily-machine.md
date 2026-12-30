@@ -165,7 +165,7 @@ stato dichiarato con un solo passo:
 deploy/ops/install_units.sh
 ```
 
-Lo script copia `deploy/systemd/*.service` e `*.timer` in
+Lo script copia `deploy/systemd/*.service` e `*.timer`, escluso `dichiarazioni-pubbliche-web.service` gestito da chezmoi, in
 `~/.config/systemd/user/`, esegue `daemon-reload`, abilita `health` (ogni 15
 minuti) e `public-release` (12:00), disabilita `source-poll`, `source-poll-daily`
 e `worker`, impone al controllo Healthchecks periodo 20 minuti e tolleranza 5

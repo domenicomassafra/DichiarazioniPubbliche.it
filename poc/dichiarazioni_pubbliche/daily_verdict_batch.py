@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from dichiarazioni_pubbliche.capture_pipeline import CapturePipelineError
-from dichiarazioni_pubbliche.daily_source_editor import _captured_text, body_root
+from dichiarazioni_pubbliche.daily_source_editor import _captured_text
 from dichiarazioni_pubbliche.daily_statements import ModelClient
 from dichiarazioni_pubbliche.daily_store import DailyCaptureRecord, DailyStore
 from dichiarazioni_pubbliche.daily_verdict_evidence import evidence_for_statement
@@ -20,6 +21,7 @@ def process_unverdict_candidates(
     *,
     verdict_model: str,
     since: str,
+    root: Path,
     limit: int = 5,
 ) -> dict[str, Any]:
     report: dict[str, Any] = {
@@ -70,7 +72,7 @@ def process_unverdict_candidates(
                 continue
 
             _, canonical_text = _captured_text(
-                store.database_url, row, capture_meta, root=body_root(),
+                store.database_url, row, capture_meta, root=root,
             )
             quote = str(row.get("quote") or "")
             try:

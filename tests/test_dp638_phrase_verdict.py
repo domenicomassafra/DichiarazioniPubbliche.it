@@ -84,6 +84,14 @@ class PhraseVerdictContractTests(unittest.TestCase):
         verdict = pv.validate_model_answer(answer(verdict="NOT_VERIFIABLE"), assessment=weak)
         self.assertEqual(verdict.code, "NOT_VERIFIABLE")
 
+    def test_no_primary_source_allows_only_an_empty_list_without_qualifying_ids(self):
+        weak = checked(status="INSUFFICIENT_PRIMARY_SOURCE", ids=())
+        with self.assertRaisesRegex(pv.PhraseVerdictRefused, "EVIDENCE_NOT_PROVIDED"):
+            pv.validate_model_answer(answer(verdict="NOT_VERIFIABLE"), assessment=weak)
+        verdict = pv.validate_model_answer(answer(verdict="NOT_VERIFIABLE", evidence=[]),
+                                           assessment=weak)
+        self.assertEqual(verdict.evidence_refs, ())
+
     def test_migration_is_additive_and_lists_the_same_six_codes(self):
         sql = MIGRATION.read_text(encoding="utf-8")
         self.assertNotIn("DROP COLUMN", sql)

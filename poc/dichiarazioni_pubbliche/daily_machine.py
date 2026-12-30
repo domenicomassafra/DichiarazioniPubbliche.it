@@ -117,6 +117,7 @@ def main(argv: list[str] | None = None) -> int:
             verdict_model=model,
             since=(today - timedelta(days=30)).isoformat(),
             limit=args.verdict_limit,
+            root=body_store.root,
         )
         report["verdicts"] = verdict_report["verdicts"]
         report["verdicts_saved"] = verdict_report["verdicts_saved"]
