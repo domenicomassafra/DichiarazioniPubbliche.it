@@ -56,11 +56,7 @@ const structuredData = {
         <p>Versione pubblicata <code>{statement.version_id}</code>. La cronologia di eventuali rettifiche è consultabile tramite il registro pubblico.</p>
         <p><a href={"/segnalazioni/?statement_id=" + encodeURIComponent(statement.statement_id) + "&version_id=" + encodeURIComponent(statement.version_id)}>Segnala un errore o chiedi una rettifica</a> · <a href="/correzioni/">Registro delle correzioni</a></p>
       </section>
-      <section aria-labelledby="original-method-heading">
-        <h2 id="original-method-heading">Come leggere questa dichiarazione</h2>
-        <p>Il testo originale e il suo locator sono presentati separatamente da eventuali riassunti o valutazioni fattuali.</p>
-        <p><a href="/metodo/">Leggi il metodo di verifica e pubblicazione</a></p>
-      </section>
+      <p><a href="/metodo/">Leggi il metodo di verifica e pubblicazione</a></p>
     </article>
   </div>
 </BaseLayout>

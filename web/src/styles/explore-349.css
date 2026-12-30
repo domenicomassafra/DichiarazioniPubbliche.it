@@ -69,15 +69,6 @@ body:not(.is-studio) .explore-editorial-intro .atlas-route {
   font-size: var(--text-subhead);
 }
 
-.explore-search-hint {
-  position: absolute;
-  right: var(--space-4);
-  bottom: calc(100% + var(--space-2));
-  color: var(--ink-500);
-  font-size: var(--text-meta);
-  pointer-events: none;
-}
-
 .explore-client [role="radiogroup"] {
   margin-bottom: var(--space-4);
 }
@@ -453,9 +444,6 @@ body:not(.is-studio) .explore-editorial-intro .atlas-route {
   }
   .explore-client .explore-row .claim-row-claim {
     overflow-wrap: anywhere;
-  }
-  .explore-search-hint {
-    display: none;
   }
   .explore-pagination {
     flex-wrap: wrap;

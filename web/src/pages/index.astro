@@ -38,7 +38,7 @@ const explorePaths = [
           <div class="hero-search hero-search-v4 dp-home-search" aria-label="Ricerca principale">
             <strong>Cerca nell'archivio pubblico</strong>
             <SearchField placeholder="Una persona, una dichiarazione, un tema…" />
-            <p class="search-note">I risultati provengono dai soli record approvati. <a href="/esplora/">Esplora il registro <span aria-hidden="true">↗</span></a></p>
+            <p class="search-note"><a href="/esplora/">Esplora il registro <span aria-hidden="true">↗</span></a></p>
           </div>
         ) : (
           <a class="text-link dp-home-intro__link" href="/metodo/">Come arriviamo a un giudizio <span aria-hidden="true">→</span></a>
@@ -67,7 +67,6 @@ const explorePaths = [
     <section class="shell dp-home-explore" aria-labelledby="home-explore-heading">
       <div class="dp-home-explore__heading">
         <h2 id="home-explore-heading">Dalla dichiarazione alla prova.</h2>
-        {hasPublicRecords && <p>Esplora i contenuti del registro pubblico.</p>}
       </div>
       <nav class="dp-home-explore__grid" aria-label="Esplora il registro">
         {explorePaths.map((item, index) => (
@@ -84,7 +83,6 @@ const explorePaths = [
       <section class="shell dp-home-feature" aria-labelledby="home-feature-heading">
         <div class="dp-home-feature__intro">
           <h2 id="home-feature-heading">Dalle parole alle prove.</h2>
-          <p>Una dichiarazione pubblicata conserva la formulazione normalizzata, il suo esito e il percorso verso la fonte.</p>
           <a class="text-link" href={featured.source.url} rel="noreferrer">Apri la fonte originale <span aria-hidden="true">↗</span></a>
         </div>
         <div class="dp-home-feature__record">
@@ -98,7 +96,6 @@ const explorePaths = [
         <div class="section-heading ruled-heading">
           <div class="section-heading-copy">
             <h2 id="home-recent-heading" class="section-title">Nel registro, di recente</h2>
-            <p>Solo dichiarazioni già pubblicate e consultabili.</p>
           </div>
           <a class="text-link" href="/esplora/?ordine=recent">Vedi tutte <span aria-hidden="true">↗</span></a>
         </div>
@@ -111,7 +108,6 @@ const explorePaths = [
     <section class="shell home-trust-path dp-home-method" aria-labelledby="home-method-heading">
       <div>
         <h2 id="home-method-heading">Una verifica da leggere, non da prendere sulla parola.</h2>
-        <p>Le conclusioni devono poter essere controllate: parole originali, attribuzione, prove disponibili e cambiamenti nel tempo. Il metodo resta pubblico anche quando non ci sono record.</p>
       </div>
       <nav aria-label="Trasparenza e metodo">
         <a href="/metodo/">Come funzionano le verifiche <span aria-hidden="true">↗</span></a>
