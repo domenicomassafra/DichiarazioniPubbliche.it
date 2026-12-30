@@ -46,7 +46,6 @@ DAILY_FACTUAL_CLAIM_TYPES = frozenset(
 FACTUAL_ASSESSMENTS = {
     "TRUE": "SUPPORTED",
     "MOSTLY_TRUE": "PARTLY_TRUE",
-    "MISLEADING": "PARTLY_TRUE",
     "FALSE": "FACTUALLY_FALSE",
 }
 _SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")
@@ -352,9 +351,9 @@ def dossier(candidate: Candidate, *, quote_sha256: str, review_ids: list[str]) -
             "url": row["url"],
             "publisher": row["publisher"],
             "source_type": "PRIMARY_OFFICIAL",
-            "publication_date": str(row.get("fetched_at") or "")[:10],
+            "publication_date": row.get("publication_date"),
             "content_sha256": row["content_sha256"],
-            "relation": "SUPPORTING",
+            "relation": {"TRUE": "SUPPORTING", "FALSE": "CONTRADICT"}.get(candidate.verdict, "CONTEXT"),
             "provenance_group": row.get("independence_group"),
             "methodology_note": row.get("data_basis_note"),
         } for row in candidate.verdict_evidence)

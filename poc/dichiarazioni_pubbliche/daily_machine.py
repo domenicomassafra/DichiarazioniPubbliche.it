@@ -10,7 +10,7 @@ import json
 import os
 import sys
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -40,7 +40,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     started = datetime.now(timezone.utc)
-    run_date = started.astimezone(ZoneInfo("Europe/Rome")).date().isoformat()
+    today = started.astimezone(ZoneInfo("Europe/Rome")).date()
+    run_date = today.isoformat()
     store = DailyStore(args.database_url)
     previous_run = store.read_run(run_date)
     history = list((previous_run.get("report") or {}).get("attempt_history") or [])
@@ -114,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
             store,
             client,
             verdict_model=model,
-            since=run_date,
+            since=(today - timedelta(days=30)).isoformat(),
             limit=args.verdict_limit,
         )
         report["verdicts"] = verdict_report["verdicts"]
