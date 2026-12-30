@@ -49,6 +49,7 @@ mkdir -p "$target"
 
 ricala=0
 for unit in "$units"/*.service "$units"/*.timer; do
+  [[ ${unit##*/} == dichiarazioni-pubbliche-web.service ]] && continue
   destinazione="$target/$(basename "$unit")"
   if cmp -s "$unit" "$destinazione"; then
     continue

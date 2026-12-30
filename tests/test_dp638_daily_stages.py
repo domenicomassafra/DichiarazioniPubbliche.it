@@ -265,12 +265,14 @@ class DailyStageTest(unittest.TestCase):
             patch(
                 "dichiarazioni_pubbliche.daily_verdict_batch._captured_text",
                 side_effect=CapturePipelineError("BODY_FILE_MISSING"),
-            ),
+            ) as captured,
         ):
             registry.return_value.read_current.return_value = rights
             report = process_unverdict_candidates(
                 store, Mock(), since="2026-12-10", verdict_model=DEFAULT_MODEL, limit=5,
+                root=self.body_store.root,
             )
+        self.assertEqual(captured.call_args.kwargs["root"], self.body_store.root)
         self.assertEqual(report["held_statements"], 1)
         self.assertEqual(report["verdict_failures"], 0)
         self.assertEqual(report["verdict_reasons"], {"CAPTURE_BODY_FILE_MISSING": 1})

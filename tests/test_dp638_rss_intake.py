@@ -46,7 +46,7 @@ class DailyMachineRunTest(unittest.TestCase):
                 "DailyStore": store, "load_config": Mock(),
                 "route_from_environment": ("http://127.0.0.1:8317/v1", DEFAULT_MODEL, "test"),
                 "CliProxyModelClient": Mock(), "CapturePipelineStore": Mock(),
-                "CaptureBodyStore": Mock(), "PrivateRightsRegistryStore": Mock(),
+                "CaptureBodyStore": Mock(root="/custom"), "PrivateRightsRegistryStore": Mock(),
                 "discover": ([item(), item(external_id="two")], []),
             }.items():
                 stack.enter_context(patch.object(machine, name, return_value=value))
@@ -61,7 +61,8 @@ class DailyMachineRunTest(unittest.TestCase):
             ]))
             stack.enter_context(redirect_stdout(StringIO()))
             stack.enter_context(redirect_stderr(StringIO()))
-            self.assertEqual(machine.main(["--limit", "2"]), 0)
+            self.assertEqual(machine.main(["--limit", "2", "--body-root", "/custom"]), 0)
+        self.assertEqual(batch.call_args.kwargs["root"], "/custom")
         self.assertEqual(batch.call_args.kwargs["since"],
                          (datetime.fromisoformat(writes[0][0]).date() - timedelta(days=30)).isoformat())
         self.assertEqual(len(writes), 2)

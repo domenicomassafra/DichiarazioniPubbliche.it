@@ -59,7 +59,7 @@ def validate_model_answer(payload: object, *, assessment: Any) -> PhraseVerdict:
     """Check a model answer against the stage-2 evidence assessment it was given.
 
     The answer must be a JSON object with an exact code, a non-empty explanation
-    and at least one evidence reference, each a qualifying item of an assessment
+    and evidence references, each a qualifying item of an assessment
     whose hashes were re-checked; only NOT_VERIFIABLE may rest on an insufficient set.
     """
     if not isinstance(payload, Mapping):
@@ -71,7 +71,7 @@ def validate_model_answer(payload: object, *, assessment: Any) -> PhraseVerdict:
     if len(explanation) > MAX_EXPLANATION_CHARS:
         raise PhraseVerdictRefused("PHRASE_VERDICT_EXPLANATION_TOO_LONG")
     refs: Any = payload.get("evidence")
-    if not isinstance(refs, list) or not refs or any(not isinstance(r, str) for r in refs):
+    if not isinstance(refs, list) or any(not isinstance(r, str) for r in refs):
         raise PhraseVerdictRefused("PHRASE_VERDICT_EVIDENCE_MISSING")
     if HASH_VERIFIED_MARK not in tuple(getattr(assessment, "rationale_codes", ())):
         raise PhraseVerdictRefused("PHRASE_VERDICT_EVIDENCE_HASHES_UNVERIFIED")
@@ -81,6 +81,10 @@ def validate_model_answer(payload: object, *, assessment: Any) -> PhraseVerdict:
     if code != "NOT_VERIFIABLE" and status != "SUFFICIENT_FOR_RULE":
         raise PhraseVerdictRefused("PHRASE_VERDICT_EVIDENCE_INSUFFICIENT")
     allowed = set(getattr(assessment, "qualifying_evidence_ids", ()))
+    if not refs and not (
+        code == "NOT_VERIFIABLE" and status == "INSUFFICIENT_PRIMARY_SOURCE" and not allowed
+    ):
+        raise PhraseVerdictRefused("PHRASE_VERDICT_EVIDENCE_MISSING")
     if not set(refs) <= allowed:
         # A URL the model was not given is invented, whatever it looks like.
         raise PhraseVerdictRefused("PHRASE_VERDICT_EVIDENCE_NOT_PROVIDED")
